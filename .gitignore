@@ -8,3 +8,8 @@ node_modules/
 *.tsbuildinfo
 .armazenamento-local/
 .caixa-de-saida-local/
+.claude/fix-mode
+supabase/.temp/
+ui/dist/
+src/server/mcp/ui/generated.ts
+supabase/.branches/

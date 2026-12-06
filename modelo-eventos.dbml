@@ -1,0 +1,324 @@
+// Modelo de dados do Eventos — espelho literal da seção 7 do spec.md (v0.1, 06/12/2026).
+// Supabase "Producao 01", schema public, prefixo ev_. RLS ligada sem política em todas as tabelas.
+
+enum ev_papel {
+  administrador
+  organizador
+  recepcao
+}
+
+enum ev_formato {
+  presencial
+  online
+}
+
+enum ev_visibilidade {
+  publico
+  nao_listado
+}
+
+enum ev_situacao_evento {
+  rascunho
+  publicado
+  cancelado
+  encerrado
+}
+
+enum ev_situacao_inscricao {
+  pendente_email
+  confirmada
+  lista_espera
+  cancelada
+  expirada
+}
+
+enum ev_origem_inscricao {
+  agente
+  pagina
+  equipe
+}
+
+enum ev_cancelada_por {
+  participante
+  organizacao
+  evento_cancelado
+}
+
+enum ev_tipo_pergunta {
+  texto_curto
+  escolha_unica
+  sim_nao
+}
+
+enum ev_publico_mensagem {
+  todos
+  confirmados
+  lista_espera
+  presentes
+  ausentes
+}
+
+enum ev_tipo_cliente {
+  dcr
+  cimd
+}
+
+enum ev_situacao_notificacao {
+  pendente
+  enviada
+  falhou
+}
+
+Table ev_usuarios {
+  id uuid [pk, default: `gen_random_uuid()`]
+  google_sub text [not null, unique]
+  email citext [not null, unique]
+  nome text [not null]
+  termos_aceitos_em timestamptz // nulo antes do 1º consentimento
+  suspenso_em timestamptz // nulo = não suspenso
+  criado_em timestamptz [not null, default: `now()`]
+  atualizado_em timestamptz [not null, default: `now()`]
+}
+
+// soft delete por excluida_em; slug ^[a-z0-9-]{3,40}$
+Table ev_organizacoes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  nome text [not null]
+  slug text [not null, unique]
+  email_contato citext [not null]
+  descricao text
+  criada_por uuid [not null]
+  criado_em timestamptz [not null, default: `now()`]
+  atualizado_em timestamptz [not null, default: `now()`]
+  excluida_em timestamptz
+}
+
+// único parcial (organizacao_id, usuario_id) onde removido_em is null
+Table ev_membros {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacao_id uuid [not null]
+  usuario_id uuid [not null]
+  papel ev_papel [not null]
+  criado_em timestamptz [not null, default: `now()`]
+  removido_em timestamptz
+}
+
+Table ev_convites {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacao_id uuid [not null]
+  email citext [not null]
+  papel ev_papel [not null]
+  token_hash text [not null, unique]
+  convidado_por uuid [not null]
+  expira_em timestamptz [not null]
+  aceito_em timestamptz
+  cancelado_em timestamptz
+  criado_em timestamptz [not null, default: `now()`]
+}
+
+// índices: (organizacao_id, inicio_em); (situacao, visibilidade, inicio_em); GIN em busca
+Table ev_eventos {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organizacao_id uuid [not null]
+  slug text [not null, unique]
+  titulo text [not null]
+  descricao text [not null]
+  formato ev_formato [not null]
+  local_nome text
+  endereco text
+  cidade text
+  uf char(2)
+  link_online text
+  inicio_em timestamptz [not null]
+  fim_em timestamptz [not null]
+  fuso text [not null, default: 'America/Sao_Paulo']
+  capacidade int [not null]
+  lista_espera_ativa bool [not null, default: true]
+  inscricoes_abrem_em timestamptz
+  inscricoes_fecham_em timestamptz
+  visibilidade ev_visibilidade [not null, default: 'nao_listado']
+  situacao ev_situacao_evento [not null, default: 'rascunho']
+  publicado_em timestamptz
+  cancelado_em timestamptz
+  motivo_cancelamento text
+  criado_por uuid [not null]
+  criado_em timestamptz [not null, default: `now()`]
+  atualizado_em timestamptz [not null, default: `now()`]
+  busca tsvector // coluna gerada (titulo + descricao + cidade, portuguese, unaccent)
+}
+
+// único (evento_id, ordem) onde arquivada_em is null; até 5 ativas
+Table ev_perguntas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  evento_id uuid [not null]
+  ordem smallint [not null]
+  texto text [not null]
+  tipo ev_tipo_pergunta [not null]
+  opcoes "text[]"
+  obrigatoria bool [not null, default: false]
+  arquivada_em timestamptz
+}
+
+// único parcial (evento_id, email) onde situacao in (pendente_email, confirmada, lista_espera)
+// índices: (evento_id, situacao, posicao_espera); (usuario_id); (email)
+Table ev_inscricoes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  evento_id uuid [not null]
+  usuario_id uuid
+  nome text [not null]
+  email citext [not null]
+  situacao ev_situacao_inscricao [not null]
+  posicao_espera int
+  origem ev_origem_inscricao [not null]
+  ingresso_token_hash text [unique]
+  ingresso_versao int [not null, default: 1]
+  email_token_hash text
+  pendente_ate timestamptz
+  segura_vaga bool
+  confirmada_em timestamptz
+  checkin_em timestamptz
+  checkin_por uuid
+  cancelada_em timestamptz
+  cancelada_por ev_cancelada_por
+  criado_em timestamptz [not null, default: `now()`]
+  atualizado_em timestamptz [not null, default: `now()`]
+  anonimizada_em timestamptz
+}
+
+Table ev_respostas {
+  inscricao_id uuid [not null]
+  pergunta_id uuid [not null]
+  valor text [not null]
+
+  indexes {
+    (inscricao_id, pergunta_id) [pk]
+  }
+}
+
+Table ev_mensagens {
+  id uuid [pk, default: `gen_random_uuid()`]
+  evento_id uuid [not null]
+  enviada_por uuid [not null]
+  publico ev_publico_mensagem [not null]
+  assunto text [not null]
+  corpo text [not null]
+  total_destinatarios int [not null]
+  criado_em timestamptz [not null, default: `now()`]
+}
+
+Table ev_notificacoes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  tipo text [not null]
+  email citext [not null]
+  inscricao_id uuid
+  organizacao_id uuid
+  assunto text [not null]
+  corpo_html text
+  anexo_ics text
+  chave_idempotencia text [not null, unique]
+  situacao ev_situacao_notificacao [not null, default: 'pendente']
+  tentativas smallint [not null, default: 0]
+  enviada_em timestamptz
+  erro text
+  criado_em timestamptz [not null, default: `now()`]
+}
+
+Table ev_oauth_clientes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  client_id text [not null, unique]
+  tipo ev_tipo_cliente [not null]
+  nome text [not null]
+  redirect_uris "text[]" [not null]
+  buscado_em timestamptz
+  criado_em timestamptz [not null, default: `now()`]
+}
+
+Table ev_oauth_codigos {
+  codigo_hash text [pk]
+  cliente_id uuid [not null]
+  usuario_id uuid [not null]
+  organizacao_id uuid
+  escopos "text[]" [not null]
+  code_challenge text [not null]
+  redirect_uri text [not null]
+  expira_em timestamptz [not null]
+  usado_em timestamptz
+}
+
+Table ev_credenciais {
+  id uuid [pk, default: `gen_random_uuid()`]
+  valor_hash text [not null, unique]
+  prefixo text [not null]
+  usuario_id uuid [not null]
+  organizacao_id uuid
+  cliente_id uuid [not null]
+  escopos "text[]" [not null]
+  criado_em timestamptz [not null, default: `now()`]
+  ultimo_uso_em timestamptz
+  revogada_em timestamptz
+}
+
+// imutável (trigger ev_tg_trilha_imutavel); sem FK; dados sem dado pessoal
+Table ev_trilha {
+  id bigint [pk, increment]
+  organizacao_id uuid
+  evento_id uuid
+  inscricao_id uuid
+  tipo text [not null]
+  ator_tipo text [not null]
+  ator_usuario_id uuid
+  origem text [not null]
+  dados jsonb [not null]
+  criado_em timestamptz [not null, default: `now()`]
+}
+
+// apagada após 2 dias
+Table ev_limites {
+  chave text [not null]
+  acao text [not null]
+  janela_inicio timestamptz [not null]
+  contagem int [not null]
+
+  indexes {
+    (chave, acao, janela_inicio) [pk]
+  }
+}
+
+Table ev_acoes_pendentes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  usuario_id uuid [not null]
+  organizacao_id uuid [not null]
+  acao text [not null]
+  parametros jsonb [not null]
+  resumo text [not null]
+  token_hash text [not null, unique]
+  expira_em timestamptz [not null]
+  confirmada_em timestamptz
+  criado_em timestamptz [not null, default: `now()`]
+}
+
+Ref: ev_organizacoes.criada_por > ev_usuarios.id
+Ref: ev_membros.organizacao_id > ev_organizacoes.id
+Ref: ev_membros.usuario_id > ev_usuarios.id
+Ref: ev_convites.organizacao_id > ev_organizacoes.id
+Ref: ev_convites.convidado_por > ev_usuarios.id
+Ref: ev_eventos.organizacao_id > ev_organizacoes.id
+Ref: ev_eventos.criado_por > ev_usuarios.id
+Ref: ev_perguntas.evento_id > ev_eventos.id
+Ref: ev_inscricoes.evento_id > ev_eventos.id
+Ref: ev_inscricoes.usuario_id > ev_usuarios.id
+Ref: ev_inscricoes.checkin_por > ev_usuarios.id
+Ref: ev_respostas.inscricao_id > ev_inscricoes.id
+Ref: ev_respostas.pergunta_id > ev_perguntas.id
+Ref: ev_mensagens.evento_id > ev_eventos.id
+Ref: ev_mensagens.enviada_por > ev_usuarios.id
+Ref: ev_notificacoes.inscricao_id > ev_inscricoes.id
+Ref: ev_notificacoes.organizacao_id > ev_organizacoes.id
+Ref: ev_oauth_codigos.cliente_id > ev_oauth_clientes.id
+Ref: ev_oauth_codigos.usuario_id > ev_usuarios.id
+Ref: ev_oauth_codigos.organizacao_id > ev_organizacoes.id
+Ref: ev_credenciais.usuario_id > ev_usuarios.id
+Ref: ev_credenciais.organizacao_id > ev_organizacoes.id
+Ref: ev_credenciais.cliente_id > ev_oauth_clientes.id
+Ref: ev_acoes_pendentes.usuario_id > ev_usuarios.id
+Ref: ev_acoes_pendentes.organizacao_id > ev_organizacoes.id
