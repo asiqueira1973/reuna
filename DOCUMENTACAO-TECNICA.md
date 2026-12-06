@@ -29,7 +29,7 @@ Nenhuma ação.
 
 ## Guardrails (seção 18.1 e Anexo B)
 - Hooks em `.claude/hooks/`, ligados em `.claude/settings.json`.
-- `scripts/test-guardrails.sh`: 35 casos, cada violação provocada uma vez.
+- `scripts/test-guardrails.sh`: 36 casos, cada violação provocada uma vez.
 - `scripts/check-guardrails-diff.sh`: passa os arquivos do repositório pelos hooks (vale mesmo quando a sessão não dispara os hooks).
 - `.claude/agents/verifier.md`: verificação de cada épico em contexto limpo.
 - `REVIEW.md`: critérios de revisão.

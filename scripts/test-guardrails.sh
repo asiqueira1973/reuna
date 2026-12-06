@@ -83,10 +83,16 @@ caso_bash "start local (permitido)" guard-remoto.sh 0 "$SB start"
 caso_bash "migration local (permitido)" guard-remoto.sh 0 "$SB migration up --local"
 
 # --- guard-migrations (spec 7.6): versionada não se edita ---
-versionada=$(git -C "$ROOT" ls-files 'supabase/migrations/*.sql' | head -1)
-if [ -n "$versionada" ]; then
-  caso "editar migration versionada" guard-migrations.sh 2 "$P/$versionada" 'select 1;'
-fi
+# Provoca sempre num repositório temporário com uma migration versionada, para o caso existir
+# mesmo antes da primeira migration do projeto.
+TMPREPO=$(mktemp -d)
+git -C "$TMPREPO" init -q
+mkdir -p "$TMPREPO/supabase/migrations"
+echo 'select 1;' > "$TMPREPO/supabase/migrations/20990101000000_ev_x.sql"
+git -C "$TMPREPO" add -A
+git -C "$TMPREPO" -c user.name=t -c user.email=t@t commit -qm x
+CLAUDE_PROJECT_DIR="$TMPREPO" caso "editar migration versionada" guard-migrations.sh 2 "$TMPREPO/supabase/migrations/20990101000000_ev_x.sql" 'select 2;'
+rm -rf "$TMPREPO"
 caso "migration nova (permitido)" guard-migrations.sh 0 "$P/supabase/migrations/20990101000000_ev_nova.sql" 'select 1;'
 
 # --- guard-tests (spec 22.1): só com .claude/fix-mode ---

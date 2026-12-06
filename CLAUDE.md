@@ -6,8 +6,8 @@ Leia `docs/briefing.md` antes de qualquer coisa. Quando existir, `spec.md` passa
 Spec v0.2 aprovada. Implementação por épicos (seção 8), um plano em `plans/` por épico, `verifier` ao fim de cada um. 8.0 (guardrails e esqueleto) feito.
 
 ## Comandos
-- Início de sessão na nuvem: `./scripts/sessao-nuvem.sh` (saudável: `sessao-nuvem: pronto em 8 s.`).
-- `npm run verify` (saudável: `guardrails: 35 de 35 casos ok`, `Result: PASS`, `Tests 4 passed`, `found 0 vulnerabilities`).
+- Início de sessão na nuvem: `./scripts/sessao-nuvem.sh` (saudável: `sessao-nuvem: pronto em 4 s.`).
+- `npm run verify` (saudável: `guardrails: 36 de 36 casos ok`, `Result: PASS`, `Tests 4 passed`, `found 0 vulnerabilities`).
 - Hooks em `.claude/hooks/` barram strings de comando remoto mesmo dentro de texto: para escrever um arquivo que as contenha, use a ferramenta Write.
 
 ## Como trabalhar com o Alexandre
