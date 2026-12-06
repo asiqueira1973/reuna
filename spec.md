@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versão | 0.1 (06/12/2026: primeira versão. Eventos gratuitos, agent-first, organizador e participante pelo mesmo conector MCP com login Google; banco no Supabase "Producao 01" com prefixo `ev_`) |
+| Versão | 0.2 (06/12/2026, decisões do Alexandre: plano do Producao 01 não é o gratuito; aprovadas as assunções 24.3 (instância aberta), 24.4 (página sem conta) e 24.5 (evento nasce não listado); código aberto desde já, MIT, repositório público assim que `referencia/` sair no 8.0; Vercel liberada ao agente) · 0.1 (06/12/2026: primeira versão. Eventos gratuitos, agent-first, organizador e participante pelo mesmo conector MCP com login Google; banco no Supabase "Producao 01" com prefixo `ev_`) |
 | Responsável de produto | Alexandre Siqueira (DabLab) |
 | Status | pronto para revisão |
 | Data | 06/12/2026 |
@@ -113,11 +113,11 @@ O momento da porta define a arquitetura do check-in (seção 10.1, `/checkin`) e
 | Datas | `date-fns` 4 + `@date-fns/tz`; fuso do evento guardado; exibição no fuso do evento | Evento acontece num lugar | — |
 | Validação | `zod` 4; mesmos schemas no formulário, no `salvar_*`, na prévia e na página | Princípio 2 | — |
 | Hospedagem | Vercel (time "asiqueira1973's projects"), Cron 1×/dia | Igual ao Vaga Aberta | — |
-| Repositório | `asiqueira1973/eventos`, **privado** (pergunta 25.4) | — | — |
+| Repositório | `asiqueira1973/eventos`, **código aberto, licença MIT** (decisão de 06/12/2026). Fica público no fim do 8.0, depois de remover `referencia/` | Mesmo padrão do Vaga Aberta | Privado até a v1: descartado pelo Alexandre |
 
 **Premissas a validar no épico 8.1 (e registrar o resultado):**
 - (a) Nenhum objeto `ev_*` existe no Producao 01 (conferido em 06/12/2026 nas tabelas; conferir funções, enums e sequências no 8.1), e `pgcrypto`, `citext` e `unaccent` estão instaladas.
-- (b) O plano do Producao 01: em 06/12/2026 o banco inteiro tinha 402 MB. Se o plano for o gratuito (500 MB), já está em 80% (risco 23.1).
+- (b) O plano do Producao 01 **não é o gratuito** (Alexandre, 06/12/2026). No 8.1, ler o limite do plano e pôr em `ALERTA_BANCO_LIMITE_MB`; o banco inteiro tinha 402 MB em 06/12/2026.
 - (c) MCP Apps renderiza o SVG do QR dentro do iframe no Claude e no ChatGPT (web e celular).
 - (d) `BarcodeDetector` existe no Chrome Android; no Safari iOS, `jsQR` lê um QR de 33×33 em < 300 ms num iPhone de 2022.
 
@@ -354,6 +354,7 @@ Cada épico é pequeno o bastante para ser aprovado pelo celular: o fechamento t
 Copiar a base do Vaga Aberta (Next, `ui/formulario/`, scripts, `verify`), renomear para Eventos, criar o Anexo B.
 - [ ] `npm run verify` passa no esqueleto vazio; cada hook do Anexo B testado provocando a violação uma vez (saída colada).
 - [ ] Script `scripts/sessao-nuvem.sh` sobe Docker e Supabase local (seção 22.1) e termina em < 60 s com imagens em cache.
+- [ ] O que o código já cobre da `referencia/` foi copiado; a pasta sai, `LICENSE` (MIT) entra, nenhum segredo no histórico (varredura com `gitleaks` ou equivalente) e o repositório fica público (decisão de 06/12/2026). O Vaga Aberta continua consultável em `asiqueira1973/contrata`.
 
 ### 8.1 Fundação: banco, login e organização
 Migrations `ev_` de usuários, organizações, membros, convites, trilha, limites; login Google; `/entrar`, `/sair`.
@@ -427,7 +428,7 @@ Formulários D e `/confirmar-acao/{token}` para clientes sem formulário.
 ### 8.12 Produção (só com o ok do Alexandre)
 Migrations no Producao 01 pelo `apply_migration`, projeto na Vercel, domínio, Resend, Google OAuth, Turnstile.
 - [ ] Advisors sem alerta crítico em objeto `ev_`; nenhum objeto fora de `ev_` alterado (lista antes e depois).
-- [ ] Pasta `referencia/` removida antes de qualquer decisão de tornar o repositório público.
+- [ ] Projeto na Vercel criado pelo agente (autorizado em 06/12/2026); deploy de produção e domínio só com o ok do Alexandre.
 
 ---
 
@@ -790,7 +791,7 @@ Eventos ao Visão do Produto (opcional, do servidor, sem dado pessoal): `eventos
 ## 23. Riscos e mitigação
 | # | Risco | Impacto | Prob. | Mitigação |
 |---|---|---|---|---|
-| 23.1 | Banco compartilhado cheio: 402 MB em 06/12/2026; se o plano for o gratuito (500 MB), já em 80% | alto (todos os apps) | média | Conferir o plano no 8.1; alerta 11.28; retenção 11.27; mover para projeto próprio se `ev_` passar de 100 MB |
+| 23.1 | Banco compartilhado crescer demais (402 MB em 06/12/2026; plano pago) | alto (todos os apps) | baixa | Alerta 11.28 com o limite do plano; retenção 11.27; mover para projeto próprio se `ev_` passar de 1 GB |
 | 23.2 | Migration do Eventos afetar outro app | alto | baixa | Só `ev_`, hook `guard-prefixo`, `apply_migration` revisado, sem `db push` |
 | 23.3 | Cliente sem MCP Apps (Grok, Muse) | médio | alta | Reserva em texto e link por e-mail para D |
 | 23.4 | MCP Apps sem câmera e sem QR no celular | médio | média | `/checkin` e `/i/{token}` na web; premissa 4(c) |
@@ -809,10 +810,10 @@ Eventos ao Visão do Produto (opcional, do servidor, sem dado pessoal): `eventos
 | # | Assunção | Por quê | Se discordar |
 |---|---|---|---|
 | 24.1 | Nome provisório "Eventos"; domínio decidido antes do 8.12 | Não trava a construção | Troca só variáveis e copy |
-| 24.2 | Repositório privado; licença decidida antes de tornar público | Briefing: código aberto em aberto | MIT como o Vaga Aberta |
-| 24.3 | **Instância aberta:** qualquer conta Google cria organização (até 3; 11.21) | Mesmo caminho do Vaga Aberta | Só por lista (`CRIACAO_ORG_EMAILS`) |
-| 24.4 | **Participante pelo agente: login Google** do conector; **pela página: sem conta**, com confirmação de e-mail, e botão opcional "com Google" | Menor atrito sem abrir para robô | Exigir Google na página |
-| 24.5 | **Sem catálogo aberto na web:** evento nasce `nao_listado`; `publico` entra na busca dos agentes, na página da organização e no sitemap | Evita vitrine com eventos de qualidade desconhecida | Catálogo `/eventos` na web |
+| 24.2 | Código aberto, MIT, público no fim do 8.0 | **Decidido pelo Alexandre** em 06/12/2026 | — |
+| 24.3 | **Instância aberta:** qualquer conta Google cria organização (até 3; 11.21) | **Aprovada** em 06/12/2026 | — |
+| 24.4 | **Participante pelo agente: login Google** do conector; **pela página: sem conta**, com confirmação de e-mail, e botão opcional "com Google" | **Aprovada** em 06/12/2026 | — |
+| 24.5 | **Sem catálogo aberto na web:** evento nasce `nao_listado`; `publico` entra na busca dos agentes, na página da organização e no sitemap | **Aprovada** em 06/12/2026 | — |
 | 24.6 | Promoção da espera é automática, sem prazo para aceitar | Evento gratuito; simples | Confirmação em 24 h (v2) |
 | 24.7 | **Tipos na v1: presencial e online, data única**; recorrente na v2 | Escopo mínimo | Recorrente já na v1 (+1 épico) |
 | 24.8 | Sem imagem de capa na v1 | Sem upload, sem R2 | Capa via R2 (+½ épico) |
@@ -829,12 +830,12 @@ O agente **para e pergunta** se cruzar com uma delas. Nenhuma trava os épicos 8
 
 | # | Pergunta | Recomendação | Prazo |
 |---|---|---|---|
-| 25.1 | Nome e domínio | Escolher antes do 8.12 | antes da produção |
-| 25.2 | Instância aberta ou por convite (24.3) | Aberta com limites | antes do 8.3 |
-| 25.3 | Catálogo público na web (24.5) | Não na v1 | antes do 8.4 |
-| 25.4 | Código aberto e licença (24.2) | Privado até a v1 estável | antes de tornar público |
-| 25.5 | Página sem conta ou com Google obrigatório (24.4) | Sem conta, com confirmação de e-mail | antes do 8.6 |
-| 25.6 | Plano do Producao 01 e custo do Resend pago | Confirmar o plano; Resend pago só se houver evento > 100 pessoas | antes do 8.12 |
+| 25.1 | Nome e domínio. Candidatos com `.app.br` livre em 06/12/2026: Porta Aberta, Entrada Livre, Lugar Marcado, Vou Sim, Eu Tô Vindo (este também `.com.br`) | Porta Aberta (`portaaberta.app.br`) | antes da produção |
+| 25.2 | ~~Instância aberta~~ | respondida: aberta com limites (24.3) | — |
+| 25.3 | ~~Catálogo público~~ | respondida: não na v1 (24.5) | — |
+| 25.4 | ~~Código aberto~~ | respondida: aberto desde já, MIT (24.2) | — |
+| 25.5 | ~~Página sem conta~~ | respondida: sem conta (24.4) | — |
+| 25.6 | Custo do Resend pago (o plano do Producao 01 já é pago) | Resend pago só se houver evento > 100 pessoas | antes do 8.12 |
 
 ---
 
@@ -848,7 +849,7 @@ O agente **para e pergunta** se cruzar com uma delas. Nenhuma trava os épicos 8
 - [ ] Saída do `verify` e relatório do `verifier` em cada épico.
 - [ ] Testes de concorrência (capacidade e check-in) e de isolamento passando.
 - [ ] Matriz 17.1 preenchida.
-- [ ] `referencia/` removida antes de o repositório ficar público.
+- [ ] `referencia/` removida e repositório público com `LICENSE` MIT (fim do 8.0).
 
 ---
 
