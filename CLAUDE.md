@@ -1,9 +1,14 @@
-# CLAUDE.md — Eventos (nome provisório)
+# CLAUDE.md — Reuna
 
 Leia `docs/briefing.md` antes de qualquer coisa. Quando existir, `spec.md` passa a ser a fonte única de verdade.
 
 ## Etapa atual
-Testar o ambiente da nuvem e escrever a `spec.md`. **Não escreva código do produto antes de o Alexandre aprovar a spec.**
+Spec v0.2 aprovada. Implementação por épicos (seção 8), um plano em `plans/` por épico, `verifier` ao fim de cada um. 8.0 (guardrails e esqueleto) feito.
+
+## Comandos
+- Início de sessão na nuvem: `./scripts/sessao-nuvem.sh` (saudável: `sessao-nuvem: pronto em 8 s.`).
+- `npm run verify` (saudável: `guardrails: 35 de 35 casos ok`, `Result: PASS`, `Tests 4 passed`, `found 0 vulnerabilities`).
+- Hooks em `.claude/hooks/` barram strings de comando remoto mesmo dentro de texto: para escrever um arquivo que as contenha, use a ferramenta Write.
 
 ## Como trabalhar com o Alexandre
 - Responda em português do Brasil, em linguagem simples. Alexandre acompanha de dois computadores e do celular: mensagens curtas, com a decisão pedida em destaque.
@@ -14,5 +19,4 @@ Testar o ambiente da nuvem e escrever a `spec.md`. **Não escreva código do pro
 - Comprar domínio, criar recurso pago, publicar em produção e tornar o repositório público: só com o ok dele.
 
 ## Referência
-`referencia/vaga-aberta/` é uma cópia só de leitura do Vaga Aberta (asiqueira1973/contrata). Não edite nem rode nada que aponte para a produção dele. `CLAUDE.vaga-aberta.md`, `AGENTS.vaga-aberta.md` e `dot-claude/` foram renomeados para não valerem como instrução aqui: são exemplo. As menções a `~/assina` e `~/agenda-psi` são pastas do Mac; os repositórios são asiqueira1973/assina e asiqueira1973/agenda-psi.
-Remova a pasta `referencia/` quando o código próprio já cobrir o que ela ensina, e antes de o repositório ficar público.
+O Vaga Aberta (asiqueira1973/contrata, privado) é o projeto de referência; a cópia local saiu no 8.0. Para consultar, anexe o repositório à sessão. Não rode nada que aponte para a produção dele.
