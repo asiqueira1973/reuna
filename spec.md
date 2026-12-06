@@ -113,7 +113,7 @@ O momento da porta define a arquitetura do check-in (seção 10.1, `/checkin`) e
 | Datas | `date-fns` 4 + `@date-fns/tz`; fuso do evento guardado; exibição no fuso do evento | Evento acontece num lugar | — |
 | Validação | `zod` 4; mesmos schemas no formulário, no `salvar_*`, na prévia e na página | Princípio 2 | — |
 | Hospedagem | Vercel (time "asiqueira1973's projects"), Cron 1×/dia | Igual ao Vaga Aberta | — |
-| Repositório | `asiqueira1973/eventos`, **código aberto, licença MIT** (decisão de 06/12/2026). Fica público no fim do 8.0, depois de remover `referencia/` | Mesmo padrão do Vaga Aberta | Privado até a v1: descartado pelo Alexandre |
+| Repositório | `asiqueira1973/reuna`, **código aberto, licença MIT** (decisão de 06/12/2026). Criado no fim do 8.0 só com o histórico limpo; `asiqueira1973/eventos` fica privado como arquivo, porque o PR #1 de lá guarda commits com a cópia do Vaga Aberta | Mesmo padrão do Vaga Aberta | Privado até a v1: descartado pelo Alexandre |
 
 **Premissas a validar no épico 8.1 (e registrar o resultado):**
 - (a) Nenhum objeto `ev_*` existe no Producao 01 (conferido em 06/12/2026 nas tabelas; conferir funções, enums e sequências no 8.1), e `pgcrypto`, `citext` e `unaccent` estão instaladas.

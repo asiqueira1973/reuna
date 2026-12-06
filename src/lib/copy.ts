@@ -4,7 +4,7 @@
 // Nome exibido (spec, cabeçalho e pergunta 25.1): Reuna, por variável de ambiente.
 export const NOME_PRODUTO = process.env.NEXT_PUBLIC_NOME_PRODUTO || "Reuna";
 // Repositório do código (spec seção 4: código aberto, MIT).
-export const URL_CODIGO = "https://github.com/asiqueira1973/eventos";
+export const URL_CODIGO = "https://github.com/asiqueira1973/reuna";
 
 // Textos do renderizador genérico de formulários do chat (spec seção 10.2 e 16).
 export const COPY_FORMULARIO = {
