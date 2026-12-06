@@ -6,7 +6,7 @@
 | Responsável de produto | Alexandre Siqueira (DabLab) |
 | Status | pronto para revisão |
 | Data | 06/12/2026 |
-| Nome do produto | **Reuna** (`reuna.app.br`, livre em 06/12/2026; `reuna.com.br` ocupado) é o nome provisório escolhido pelo Alexandre; "Eventos" segue como nome do repositório (pergunta 25.1). O que as pessoas veem usa `NEXT_PUBLIC_NOME_PRODUTO`. O prefixo do banco (`ev_`) e das credenciais (`evm_`) não dependem do nome |
+| Nome do produto | **Reuna**, em **`reuna.app.br`** (decisão do Alexandre em 06/12/2026; ele compra o domínio); "Eventos" segue como nome do repositório (pergunta 25.1). O que as pessoas veem usa `NEXT_PUBLIC_NOME_PRODUTO`. O prefixo do banco (`ev_`) e das credenciais (`evm_`) não dependem do nome |
 
 ## Como usar este documento
 
@@ -830,7 +830,7 @@ O agente **para e pergunta** se cruzar com uma delas. Nenhuma trava os épicos 8
 
 | # | Pergunta | Recomendação | Prazo |
 |---|---|---|---|
-| 25.1 | Nome e domínio definitivos. Provisório: **Reuna** (`reuna.app.br`). Em avaliação: Bilhe (`.com.br`, `.app.br` e `.app` livres), Turnout, Doorlist e Roomful (`.com.br` e `.app.br` livres) | Alexandre decide | antes da produção |
+| 25.1 | ~~Nome e domínio~~ | respondida: Reuna, `reuna.app.br` (06/12/2026) | — |
 | 25.2 | ~~Instância aberta~~ | respondida: aberta com limites (24.3) | — |
 | 25.3 | ~~Catálogo público~~ | respondida: não na v1 (24.5) | — |
 | 25.4 | ~~Código aberto~~ | respondida: aberto desde já, MIT (24.2) | — |
