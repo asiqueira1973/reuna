@@ -834,6 +834,23 @@ $$;
 ALTER FUNCTION "public"."ev_fn_ocupadas"("p_evento" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ev_fn_pede_reemissao"("p_inscricao" "uuid", "p_token_hash" "text") RETURNS boolean
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare v_n integer;
+begin
+  update public.ev_inscricoes
+     set reemissao_token_hash = p_token_hash, reemissao_ate = pg_catalog.now() + interval '30 minutes'
+   where id = p_inscricao and situacao in ('confirmada', 'lista_espera');
+  get diagnostics v_n = row_count;
+  return v_n = 1;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_pede_reemissao"("p_inscricao" "uuid", "p_token_hash" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_fn_preenche_vagas"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_trilha_origem" "text") RETURNS TABLE("inscricao_id" "uuid", "token" "text")
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -924,6 +941,30 @@ end $$;
 ALTER FUNCTION "public"."ev_fn_publica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ev_fn_reemite_ingresso"("p_token_hash" "text") RETURNS TABLE("inscricao_id" "uuid", "token" "text")
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  v_i public.ev_inscricoes;
+  v_token text;
+begin
+  select * into v_i from public.ev_inscricoes where reemissao_token_hash = p_token_hash for update;
+  if v_i.id is null or v_i.reemissao_ate <= pg_catalog.now() or v_i.situacao not in ('confirmada', 'lista_espera') then
+    return;
+  end if;
+  update public.ev_inscricoes set reemissao_token_hash = null, reemissao_ate = null where id = v_i.id;
+  select n.token into v_token from public.ev_fn_novo_ingresso(v_i.id) n;
+  inscricao_id := v_i.id;
+  token := v_token;
+  return next;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_reemite_ingresso"("p_token_hash" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb" DEFAULT '{}'::"jsonb") RETURNS bigint
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -986,9 +1027,10 @@ CREATE OR REPLACE FUNCTION "public"."ev_fn_resumo_eventos"("p_organizacao" "uuid
   select e.id,
          (count(*) filter (where i.situacao = 'confirmada'))::integer,
          (count(*) filter (where i.situacao = 'lista_espera'))::integer,
-         (count(*) filter (where i.situacao = 'pendente_email'))::integer,
+         (count(*) filter (where i.situacao = 'pendente_email' and i.pendente_ate > pg_catalog.now()))::integer,
          (count(*) filter (where i.checkin_em is not null and i.situacao = 'confirmada'))::integer,
-         (count(*) filter (where i.situacao = 'confirmada' or (i.situacao = 'pendente_email' and i.segura_vaga)))::integer
+         (count(*) filter (where i.situacao = 'confirmada'
+                           or (i.situacao = 'pendente_email' and i.segura_vaga and i.pendente_ate > pg_catalog.now())))::integer
     from public.ev_eventos e left join public.ev_inscricoes i on i.evento_id = e.id
    where e.organizacao_id = p_organizacao
    group by e.id
@@ -1400,6 +1442,8 @@ CREATE TABLE IF NOT EXISTS "public"."ev_inscricoes" (
     "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     "anonimizada_em" timestamp with time zone,
+    "reemissao_token_hash" "text",
+    "reemissao_ate" timestamp with time zone,
     CONSTRAINT "ev_inscricoes_nome_check" CHECK ((("char_length"("nome") >= 2) AND ("char_length"("nome") <= 120)))
 );
 
@@ -1623,6 +1667,11 @@ ALTER TABLE ONLY "public"."ev_inscricoes"
 
 ALTER TABLE ONLY "public"."ev_inscricoes"
     ADD CONSTRAINT "ev_inscricoes_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."ev_inscricoes"
+    ADD CONSTRAINT "ev_inscricoes_reemissao_token_hash_key" UNIQUE ("reemissao_token_hash");
 
 
 
@@ -2104,6 +2153,11 @@ GRANT ALL ON FUNCTION "public"."ev_fn_ocupadas"("p_evento" "uuid") TO "service_r
 
 
 
+REVOKE ALL ON FUNCTION "public"."ev_fn_pede_reemissao"("p_inscricao" "uuid", "p_token_hash" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_pede_reemissao"("p_inscricao" "uuid", "p_token_hash" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."ev_fn_preenche_vagas"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_trilha_origem" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_preenche_vagas"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_trilha_origem" "text") TO "service_role";
 
@@ -2116,6 +2170,11 @@ GRANT ALL ON FUNCTION "public"."ev_fn_promove_espera"("p_evento" "uuid", "p_tril
 
 REVOKE ALL ON FUNCTION "public"."ev_fn_publica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_publica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_reemite_ingresso"("p_token_hash" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_reemite_ingresso"("p_token_hash" "text") TO "service_role";
 
 
 

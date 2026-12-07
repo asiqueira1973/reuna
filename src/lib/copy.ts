@@ -122,6 +122,7 @@ export const ERROS: Record<string, string> = {
   confirmacao_invalida: "Este link já foi usado ou não existe. Se você já confirmou, o ingresso está no seu e-mail.",
   confirmacao_expirada: "Este link venceu: ele vale 30 minutos. Faça a inscrição de novo na página do evento.",
   ingresso_invalido: "Este link de ingresso não vale mais. Se você pediu um novo, use o do e-mail mais recente.",
+  reemissao_invalida: "Este link já foi usado, venceu (vale 30 minutos) ou não existe. Peça de novo em \"Perdi meu ingresso\", na página do evento.",
 };
 
 // Mensagem de "capacidade abaixo" com o número de ocupadas (15).
@@ -184,9 +185,15 @@ export const COPY_EMAIL = {
   esperaComLink: "Neste link você vê sua posição e pode cancelar. Ele é pessoal; não compartilhe.",
   botaoInscricao: "Ver minha inscrição",
   reenvio: {
-    assunto: (evento: string) => `Seus links: ${evento}`,
-    corpo: (evento: string) => `Você pediu de novo os links da sua inscrição em ${evento}.`,
+    assunto: (evento: string) => `Seu ingresso novo: ${evento}`,
+    corpo: (evento: string) => `Aqui está o seu ingresso novo para ${evento}.`,
     antigo: "O link anterior deixou de valer; use só este.",
+  },
+  reemissao: {
+    assunto: (evento: string) => `Seu ingresso: ${evento}`,
+    corpo: (evento: string) => `Você pediu um link novo para o seu ingresso em ${evento}.`,
+    botao: "Gerar novo ingresso",
+    depois: "O botão vale por 30 minutos. Ao gerar, o ingresso anterior deixa de valer. Se não foi você que pediu, ignore este e-mail: seu ingresso atual continua valendo.",
   },
   agendaAnexa: "O convite para a sua agenda vai anexo (arquivo .ics).",
   quando: (texto: string) => `Quando: ${texto}`,
@@ -230,6 +237,14 @@ export const COPY_CONFIRMAR = {
   botao: "Confirmar inscrição",
   indisponivel: "Link indisponível",
   verEvento: "Ver o evento",
+};
+
+// Página /novo-ingresso/{token} (6.2): o botão gera o ingresso novo (o GET só mostra).
+export const COPY_NOVO_INGRESSO = {
+  titulo: "Gerar novo ingresso",
+  texto: (evento: string) => `Ao confirmar, você recebe um ingresso novo para ${evento} e o anterior deixa de valer.`,
+  botao: "Gerar novo ingresso",
+  indisponivel: "Link indisponível",
 };
 
 // Página do ingresso /i/{token} (6.2, 10.1, 11.11, 11.13).

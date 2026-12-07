@@ -10,7 +10,7 @@ import { hashToken } from "@/server/auth/tokens";
 import { db } from "@/server/db/client";
 import type { Database } from "@/server/db/types";
 import { enqueue } from "@/server/email/outbox";
-import { eventoAlterado, inscricaoCancelada, inscricaoConfirmada, inscricaoEspera, inscricaoPendente, inscricaoPromovida, linksReenviados, type EventoDoEmail } from "@/server/email/templates";
+import { eventoAlterado, inscricaoCancelada, inscricaoConfirmada, inscricaoEspera, inscricaoPendente, inscricaoPromovida, linksReenviados, pedidoReemissao, type EventoDoEmail } from "@/server/email/templates";
 import { buildIcs } from "./ics";
 
 type Evento = Database["public"]["Tables"]["ev_eventos"]["Row"];
@@ -21,6 +21,7 @@ const site = () => process.env.NEXT_PUBLIC_SITE_URL ?? "";
 export const urlEvento = (slug: string) => `${site()}/e/${slug}`;
 export const urlIngresso = (token: string) => `${site()}/i/${token}`;
 export const urlConfirmar = (token: string) => `${site()}/confirmar/${token}`;
+export const urlReemissao = (token: string) => `${site()}/novo-ingresso/${token}`;
 
 // Data por extenso (com o fuso quando não é o de Brasília, 17) e local ou "Online".
 export function dadosDoEmail(e: EventoComOrg): EventoDoEmail {
@@ -85,7 +86,13 @@ export async function notifyPending(e: EventoComOrg, i: { id: string; email: str
   await enqueue({ tipo: "confirmacao_email", email: i.email, chave: `confirmacao_email:${i.id}:${hashToken(token).slice(0, 16)}`, assunto: m.assunto, html: m.html, texto: m.texto, inscricaoId: i.id, ...remetente(e) });
 }
 
-// "Perdi meu ingresso" (6.2): o link novo do ingresso (confirmada leva o .ics) ou da espera.
+// "Perdi meu ingresso" (6.2): o link para gerar o ingresso novo (o atual continua valendo).
+export async function notifyReissueRequest(e: EventoComOrg, i: { id: string; email: string }, token: string): Promise<void> {
+  const m = pedidoReemissao(dadosDoEmail(e), urlReemissao(token));
+  await enqueue({ tipo: "pedido_reemissao", email: i.email, chave: `pedido_reemissao:${i.id}:${hashToken(token).slice(0, 16)}`, assunto: m.assunto, html: m.html, texto: m.texto, inscricaoId: i.id, ...remetente(e) });
+}
+
+// Ingresso novo, depois de a pessoa confirmar a reemissão: o link novo do ingresso (confirmada leva o .ics) ou da espera.
 export async function notifyResent(e: EventoComOrg, i: { id: string; email: string; posicao_espera: number | null }, token: string): Promise<void> {
   const m = linksReenviados(dadosDoEmail(e), urlIngresso(token), i.posicao_espera);
   await enqueue({ tipo: "ingresso_reenviado", email: i.email, chave: `ingresso_reenviado:${i.id}:${hashToken(token).slice(0, 16)}`, assunto: m.assunto, html: m.html, texto: m.texto, ics: i.posicao_espera ? undefined : icsDaInscricao(e, i.id, token), inscricaoId: i.id, ...remetente(e) });

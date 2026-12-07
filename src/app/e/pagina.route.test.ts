@@ -1,6 +1,7 @@
 // Inscrição pela página e ingresso (8.6; 6.2, 11.4 a 11.6, 11.8, 11.10, 11.11, 11.13, 11.15, 14.3):
 // sem Turnstile nada é gravado; pendente segura a vaga e confirma pelo botão; espera pela página
-// com link /i; QR só com EV1:{token}; .ics anexo e pela rota; "Perdi meu ingresso" troca o token;
+// com link /i; QR só com EV1:{token}; .ics anexo e pela rota; "Perdi meu ingresso" manda um link
+// que só troca o ingresso quando a própria pessoa confirma; respostas validadas antes de tudo;
 // cancelar pelo link promove; duplicada não revela nada; pendente vencida (relógio injetado) libera
 // a vaga e promove a espera; limites por IP e por e-mail; cabeçalhos de /i.
 import QRCode from "qrcode";
@@ -11,12 +12,13 @@ import { COPY_EMAIL } from "@/lib/copy";
 import { noFuso } from "@/lib/datas";
 import { db } from "@/server/db/client";
 import { setMailerForTests, type EmailMessage } from "@/server/email/mailer";
-import { previewConfirmation, requireInscricaoPorToken } from "@/server/registrations/pagina";
+import { previewConfirmation, previewReissue, requireInscricaoPorToken } from "@/server/registrations/pagina";
 import { qrConteudo } from "@/server/registrations/qr";
 import { setTurnstileForTests } from "@/server/turnstile";
 import { POST as postInscricao } from "@/app/api/publico/eventos/[slug]/inscricoes/route";
 import { POST as postReenvio } from "@/app/api/publico/eventos/[slug]/reenviar/route";
 import { POST as postConfirmar } from "@/app/confirmar/[token]/enviar/route";
+import { POST as postNovoIngresso } from "@/app/novo-ingresso/[token]/enviar/route";
 import { POST as postCancelar } from "@/app/api/ingresso/[token]/cancelar/route";
 import { GET as getIcs } from "@/app/api/ingresso/[token]/ics/route";
 import { GET as getQr } from "@/app/api/ingresso/[token]/qr.svg/route";
@@ -26,6 +28,7 @@ const sufixo = Math.random().toString(36).slice(2, 8);
 const slug = `pag-${sufixo}`;
 const slug2 = `pag2-${sufixo}`;
 const slug3 = `pag3-${sufixo}`;
+const slug4 = `pag4-${sufixo}`;
 const daqui = (dias: number) => noFuso(new Date(Date.now() + dias * 86400000), "America/Sao_Paulo");
 const dados = (r: ToolResult) => r.structuredContent as Record<string, unknown>;
 const enviados: EmailMessage[] = [];
@@ -35,6 +38,7 @@ let n = 0;
 const novoIp = () => `ip-${sufixo}-${++n}`;
 const TOKEN = "[A-Za-z0-9_-]{43}";
 const linkConfirmar = (m: EmailMessage) => m.text.match(new RegExp(`/confirmar/(${TOKEN})`))?.[1] ?? "";
+const linkReemissao = (m: EmailMessage) => m.text.match(new RegExp(`/novo-ingresso/(${TOKEN})`))?.[1] ?? "";
 const linkIngresso = (m: EmailMessage) => m.text.match(new RegExp(`/i/(${TOKEN})`))?.[1] ?? "";
 const ultimo = (para: string) => emailsPara(para).at(-1)!;
 
@@ -65,6 +69,7 @@ const reenviar = async (s: string, body: unknown, ip?: string) => {
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 };
 const confirmar = (token: string) => post(postConfirmar, `/confirmar/${token}/enviar`, { token }, null, { json: false });
+const novoIngresso = (token: string, origin?: string) => post(postNovoIngresso, `/novo-ingresso/${token}/enviar`, { token }, null, { json: false, origin });
 const cancelar = (token: string) => post(postCancelar, `/api/ingresso/${token}/cancelar`, { token }, null, { json: false });
 const get = (handler: (req: NextRequest, ctx: never) => Promise<Response>, path: string, token: string) =>
   handler(new NextRequest(`${SITE}${path}`), { params: Promise.resolve({ token }) } as never);
@@ -79,7 +84,7 @@ beforeAll(async () => {
   const dona = await createTestUser();
   const org = await createTestOrganization(dona, "Coletivo Mão na Massa");
   const t = await createTestToken(dona, org);
-  for (const [s, extra] of [[slug, {}], [slug2, {}], [slug3, { capacidade: "50", perguntas: [] }]] as const) {
+  for (const [s, extra] of [[slug, {}], [slug2, {}], [slug3, { capacidade: "50", perguntas: [] }], [slug4, { capacidade: "50" }]] as const) {
     const r = await callTool(t, "salvar_evento", formularioEvento(s, extra));
     expect(r.isError).toBeFalsy();
     expect((await callTool(t, "salvar_publicar_evento", { evento: (dados(r).ids as string[])[0] })).isError).toBeFalsy();
@@ -109,7 +114,23 @@ describe("barreiras da página (11.15)", () => {
     const r2 = await inscrever(slug, corpo("campos", { resposta_1: "" }));
     expect(r2.body).toMatchObject({ codigo: "campos_invalidos", campos: [{ campo: "resposta_1", codigo: "resposta_obrigatoria" }] });
   });
+  it("resposta inválida volta igual para e-mail novo ou já inscrito, e não gasta o limite do e-mail", async () => {
+    expect((await inscrever(slug4, corpo("hana"))).status).toBe(200);
+    const antes = emailsPara(email("hana")).length;
+    const jaInscrito = await inscrever(slug4, corpo("hana", { resposta_1: "" }));
+    const novo = await inscrever(slug4, corpo("iris", { resposta_1: "" }));
+    expect(jaInscrito).toEqual(novo);
+    expect(jaInscrito).toMatchObject({ status: 422, body: { codigo: "campos_invalidos", campos: [{ campo: "resposta_1" }] } });
+    expect((await inscrever(slug4, corpo("iris", { resposta_1: "Outra" }))).status).toBe(422);
+    for (let k = 0; k < 4; k++) await inscrever(slug4, corpo("iris", { resposta_1: "" }));
+    expect(emailsPara(email("hana")).length).toBe(antes);
+    expect((await inscrever(slug4, corpo("iris"))).status).toBe(200);
+    expect(emailsPara(email("iris"))).toHaveLength(1);
+  });
   it("a 6ª inscrição do mesmo IP em 10 min é recusada", async () => {
+    // A janela é fixa e alinhada a múltiplos de 10 min: perto da virada, espera a próxima.
+    const resta = 600_000 - (Date.now() % 600_000);
+    if (resta < 15_000) await new Promise((ok) => setTimeout(ok, resta + 500));
     const ip = novoIp();
     for (let k = 1; k <= 5; k++) expect((await inscrever(slug3, corpo(`ip${k}`), { ip })).status).toBe(200);
     expect(await inscrever(slug3, corpo("ip6"), { ip })).toMatchObject({ status: 429, body: { codigo: "limite_excedido" } });
@@ -175,13 +196,28 @@ describe("pendente, confirmar e ingresso (6.2, 11.6, 11.11)", () => {
 });
 
 describe("Perdi meu ingresso e cancelar pelo link (6.2, 11.8, 11.10)", () => {
-  it("o link novo vale e o antigo deixa de valer; e-mail desconhecido: mesma resposta, sem e-mail", async () => {
+  it("o pedido só manda um link; o ingresso troca quando a pessoa confirma; e-mail desconhecido: mesma resposta", async () => {
     expect(await reenviar(slug, { email: email("ana"), turnstile: "ok" })).toEqual({ status: 200, body: { ok: true } });
-    const novo = linkIngresso(ultimo(email("ana")));
-    expect(ultimo(email("ana")).subject).toBe(COPY_EMAIL.reenvio.assunto(`Oficina ${slug}`));
+    const pedido = ultimo(email("ana"));
+    expect(pedido.subject).toBe(COPY_EMAIL.reemissao.assunto(`Oficina ${slug}`));
+    const r = linkReemissao(pedido);
+    expect(r).toHaveLength(43);
+    // Até a confirmação, o ingresso atual continua valendo (quem só sabe o e-mail não derruba nada).
+    expect(await requireInscricaoPorToken(tokenAna)).not.toBeNull();
+    expect((await inscricaoDe("ana"))?.ingresso_versao).toBe(1);
+    expect(await previewReissue(r)).toEqual({ titulo: `Oficina ${slug}`, slug });
+    expect((await novoIngresso(r, "https://malicioso.example")).status).toBe(403);
+    const res = await novoIngresso(r);
+    expect(res.status).toBe(303);
+    const novo = res.headers.get("location")!.match(new RegExp(`/i/(${TOKEN})$`))![1];
     expect(novo).not.toBe(tokenAna);
     expect(await requireInscricaoPorToken(tokenAna)).toBeNull();
     expect((await inscricaoDe("ana"))?.ingresso_versao).toBe(2);
+    expect(ultimo(email("ana")).subject).toBe(COPY_EMAIL.reenvio.assunto(`Oficina ${slug}`));
+    expect(linkIngresso(ultimo(email("ana")))).toBe(novo);
+    // O link de reemissão vale uma vez.
+    expect((await novoIngresso(r)).headers.get("location")).toContain("erro=reemissao_invalida");
+    expect(await previewReissue(r)).toEqual({ codigo: "reemissao_invalida" });
     tokenAna = novo;
     expect(await reenviar(slug, { email: email("ninguem"), turnstile: "ok" })).toEqual({ status: 200, body: { ok: true } });
     expect(emailsPara(email("ninguem"))).toHaveLength(0);
@@ -247,11 +283,11 @@ describe("pendente vence sozinha (11.6, relógio injetado)", () => {
 });
 
 describe("cabeçalhos do ingresso (6.2)", () => {
-  it("/i, /confirmar e /api/ingresso: no-referrer, noindex e sem cache", async () => {
+  it("/i, /confirmar, /novo-ingresso e /api/ingresso: same-origin, noindex e sem cache", async () => {
     const regras = await nextConfig.headers!();
-    for (const fonte of ["/i/:path*", "/confirmar/:path*", "/api/ingresso/:path*"]) {
+    for (const fonte of ["/i/:path*", "/confirmar/:path*", "/novo-ingresso/:path*", "/api/ingresso/:path*"]) {
       const h = regras.find((r) => r.source === fonte)?.headers ?? [];
-      expect(h).toEqual(expect.arrayContaining([{ key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }]));
+      expect(h).toEqual(expect.arrayContaining([{ key: "Referrer-Policy", value: "same-origin" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }]));
     }
     const csp = regras[0].headers.find((h) => h.key === "Content-Security-Policy")!.value;
     expect(csp).toContain("frame-src https://challenges.cloudflare.com");

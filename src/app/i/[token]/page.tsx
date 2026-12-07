@@ -1,19 +1,19 @@
 // [Participante] Ingresso — seções 6.2, 10.1, 11.11 e 11.13: /i/{token}. O link é a credencial da
 // inscrição: mostra o QR (só EV1:{token}), o nome, o evento, a data, o local ou o link (este só
 // para confirmada, a partir de 1 h antes do início), a situação, o .ics e o botão de cancelar (com
-// uma etapa de confirmação, ?cancelar=1). Fora da busca e sem Referer (o token vai na URL).
+// uma etapa de confirmação, ?cancelar=1). Fora da busca e sem Referer para outros sites (o token vai na URL; same-origin, e não no-referrer, porque com no-referrer o navegador manda Origin: null no POST de cancelar e a checagem de origem recusa).
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { COPY_EMAIL, COPY_EVENTO, COPY_INGRESSO, ERROS, FUSO_ROTULO, NOME_PRODUTO, mensagemDeErro } from "@/lib/copy";
 import { periodoPorExtenso } from "@/lib/datas";
-import { FUSO_PADRAO, LINK_ONLINE_ANTES_MS } from "@/lib/limits";
+import { FUSO_PADRAO } from "@/lib/limits";
 import { dadosDoEmail } from "@/server/registrations/notify";
-import { requireInscricaoPorToken, type Ingresso } from "@/server/registrations/pagina";
+import { linkOnlineVisivel, requireInscricaoPorToken, type Ingresso } from "@/server/registrations/pagina";
 import { qrSvg } from "@/server/registrations/qr";
 import styles from "@/app/cartao.module.css";
 import own from "./ingresso.module.css";
 
-export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "same-origin" };
 
 type Props = PageProps<"/i/[token]">;
 
@@ -22,13 +22,6 @@ function rotulo(i: Ingresso["inscricao"]): string {
   const s = COPY_INGRESSO.situacao;
   if (i.situacao === "lista_espera") return s.lista_espera(i.posicao_espera);
   return s[i.situacao];
-}
-
-// Link da transmissão (11.13): só confirmada, a partir de 1 h antes do início.
-function linkOnline(ing: Ingresso, agora: Date): string | null {
-  const e = ing.evento;
-  if (e.formato !== "online" || ing.inscricao.situacao !== "confirmada" || !e.link_online) return null;
-  return agora.getTime() >= new Date(e.inicio_em).getTime() - LINK_ONLINE_ANTES_MS ? e.link_online : null;
 }
 
 async function IngressoView({ params, searchParams }: Props) {
@@ -49,7 +42,7 @@ async function IngressoView({ params, searchParams }: Props) {
   const ativa = i.situacao === "confirmada" || i.situacao === "lista_espera";
   const encerrado = agora >= new Date(e.fim_em);
   const erro = typeof sp.erro === "string" && Object.hasOwn(ERROS, sp.erro) ? sp.erro : null;
-  const link = linkOnline(ing, agora);
+  const link = linkOnlineVisivel(ing, agora);
   const onde = dadosDoEmail(e).onde;
   return (
     <div className={styles.card}>

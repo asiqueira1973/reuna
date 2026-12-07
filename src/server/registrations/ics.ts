@@ -22,9 +22,15 @@ function utc(iso: string): string {
   return new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 }
 
-// Escapa texto (RFC 5545, 3.3.11): barra, ponto e vírgula, vírgula e quebra de linha.
+// Escapa texto (RFC 5545, 3.3.11): barra, ponto e vírgula, vírgula e quebra de linha (CRLF, CR ou
+// LF); os demais caracteres de controle saem, para que nenhum texto abra uma linha nova no arquivo.
 function texto(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  return s
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
 }
 
 // Dobra a linha em pedaços de até 75 bytes, sem cortar um caractere UTF-8 ao meio.

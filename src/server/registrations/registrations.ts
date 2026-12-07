@@ -58,6 +58,10 @@ export async function register(
   if (!(await withinLimit(chave, "inscricao_minuto", 60, INSCRICOES_POR_MINUTO)) || !(await withinLimit(chave, "inscricao_dia", 86_400, INSCRICOES_POR_DIA))) {
     throw new DomainError("limite_excedido", 429);
   }
+  // Pendente vencida (da página) vira expirada antes: senão voltaria como "já inscrito" (11.6).
+  const { data: promovidos, error: e0 } = await db().rpc("ev_fn_expirar_pendentes", { p_evento: e.id });
+  if (e0) throw e0;
+  if (promovidos.length) await notifyPromoted(e, promovidos);
   const { data, error } = await db().rpc("ev_fn_inscrever", {
     p_evento: e.id,
     p_usuario: usuario.id,

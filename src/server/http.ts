@@ -50,6 +50,7 @@ const STATUS: Record<string, number> = {
   confirmacao_invalida: 410,
   confirmacao_expirada: 410,
   ingresso_invalido: 404,
+  reemissao_invalida: 410,
 };
 
 // Erro de campos do formulário (13.2): cada campo com o código da copy.

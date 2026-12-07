@@ -2,8 +2,10 @@ import type { NextConfig } from "next";
 
 // Configuração do Next 16 (spec seção 4), herdada do Vaga Aberta: Cache Components e cabeçalhos de
 // segurança da seção 20.3, com a CSP "sem nonce" (com nonce, toda página seria dinâmica).
-// 8.6: Turnstile na CSP (script e frame da Cloudflare) e, em /i, /confirmar e /api/ingresso (o
-// token vai na URL), no-referrer, noindex e sem cache. /checkin chega no 8.7.
+// 8.6: Turnstile na CSP (script e frame da Cloudflare) e, em /i, /confirmar, /novo-ingresso e
+// /api/ingresso (o token vai na URL): Referer só para o próprio site (same-origin; com no-referrer o
+// navegador manda Origin: null nos POST dos botões e a checagem de origem recusa), noindex e sem
+// cache. /checkin chega no 8.7.
 const isDev = process.env.NODE_ENV === "development";
 const csp = [
   "default-src 'self'",
@@ -34,10 +36,10 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
-      ...["/i/:path*", "/confirmar/:path*", "/api/ingresso/:path*"].map((source) => ({
+      ...["/i/:path*", "/confirmar/:path*", "/novo-ingresso/:path*", "/api/ingresso/:path*"].map((source) => ({
         source,
         headers: [
-          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Referrer-Policy", value: "same-origin" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
           { key: "Cache-Control", value: "private, no-store" },
         ],

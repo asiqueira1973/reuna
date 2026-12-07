@@ -76,7 +76,14 @@ export function inscricaoPendente(e: EventoDoEmail, urlConfirmar: string, espera
   return emailDeInscricao(e, c.assunto(e.titulo), [espera ? c.corpoEspera(e.titulo) : c.corpo(e.titulo)], { texto: c.botao, url: urlConfirmar }, [c.depois]);
 }
 
-// "Perdi meu ingresso" (6.2): o link novo; o antigo deixou de valer. Recebe: o evento, o link do
+// Pedido de ingresso novo (6.2): o link /novo-ingresso/{token}, que vale 30 min. O ingresso atual
+// continua valendo até a pessoa confirmar. Recebe: o evento e o link.
+export function pedidoReemissao(e: EventoDoEmail, url: string) {
+  const c = COPY_EMAIL.reemissao;
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.titulo)], { texto: c.botao, url }, [c.depois]);
+}
+
+// Ingresso novo, depois de confirmar a reemissão (6.2): o link novo; o antigo deixou de valer. Recebe: o evento, o link do
 // ingresso e se a pessoa está na espera (com a posição).
 export function linksReenviados(e: EventoDoEmail, urlIngresso: string, posicaoEspera: number | null) {
   const c = COPY_EMAIL.reenvio;

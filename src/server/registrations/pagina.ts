@@ -6,16 +6,16 @@
 // do ingresso é a credencial, e o banco guarda só o SHA-256 dele.
 import "server-only";
 import { z } from "zod";
-import { EMAIL_MAX, EMAILS_CONFIRMACAO_POR_HORA, EVENTO_SLUG, NOME_MAX, NOME_MIN, PAGINA_INSCRICOES_POR_IP, PAGINA_JANELA_IP_S, PERGUNTAS_MAX, RESPOSTA_MAX } from "@/lib/limits";
+import { EMAIL_MAX, EMAILS_CONFIRMACAO_POR_HORA, EVENTO_SLUG, LINK_ONLINE_ANTES_MS, NOME_MAX, NOME_MIN, PAGINA_INSCRICOES_POR_IP, PAGINA_JANELA_IP_S, PERGUNTAS_MAX, RESPOSTA_MAX } from "@/lib/limits";
 import { clientIp, emailKey, ipKey, withinLimit } from "@/server/abuse";
 import { generateToken, hashToken } from "@/server/auth/tokens";
 import { db } from "@/server/db/client";
 import type { Database } from "@/server/db/types";
 import { errorCode } from "@/server/error-code";
-import { estadoPublico, getPublicEvent, invalidar, listQuestions, tagEvento, tagOrganizacao, type EventoPublico } from "@/server/events/events";
+import { estadoPublico, getPublicEvent, invalidar, listQuestions, tagEvento, tagOrganizacao, type EventoPublico, type Pergunta } from "@/server/events/events";
 import { CamposInvalidos, DomainError } from "@/server/http";
 import { verifyTurnstile } from "@/server/turnstile";
-import { eventWithOrg, icsDaInscricao, notifyCancelled, notifyPending, notifyPromoted, notifyRegistered, notifyResent, type EventoComOrg } from "./notify";
+import { eventWithOrg, icsDaInscricao, notifyCancelled, notifyPending, notifyPromoted, notifyRegistered, notifyReissueRequest, notifyResent, type EventoComOrg } from "./notify";
 
 type Situacao = Database["public"]["Enums"]["ev_situacao_inscricao"];
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -29,9 +29,10 @@ export async function requireEventoPublicado(slug: string): Promise<EventoPublic
 }
 
 // Anti-robô e limite por IP, nesta ordem: sem Turnstile válido nada é gravado, nem o contador.
-async function barreira(req: Request, turnstile: string, acao: string): Promise<void> {
+// Inscrição e "Perdi meu ingresso" dividem o mesmo contador por IP (11.15).
+async function barreira(req: Request, turnstile: string): Promise<void> {
   if (!(await verifyTurnstile(turnstile, clientIp(req.headers)))) throw new DomainError("turnstile_invalido", 403);
-  if (!(await withinLimit(ipKey(req), acao, PAGINA_JANELA_IP_S, PAGINA_INSCRICOES_POR_IP))) throw new DomainError("limite_excedido", 429);
+  if (!(await withinLimit(ipKey(req), "inscricao_pagina", PAGINA_JANELA_IP_S, PAGINA_INSCRICOES_POR_IP))) throw new DomainError("limite_excedido", 429);
 }
 
 // Até 3 e-mails de confirmação ou de links por e-mail por hora (11.15). Devolve: true se pode enviar.
@@ -87,6 +88,30 @@ function recusaPeloEstado(e: EventoPublico): string | null {
   }
 }
 
+// Confere as respostas antes de tudo (mesma regra de ev_fn_inscrever): assim a resposta do
+// servidor não muda conforme o e-mail já estar inscrito (o banco devolve a inscrição existente
+// antes de olhar as respostas) e o erro de campo não gasta o limite de e-mails. Recebe: as
+// perguntas ativas e o corpo. Devolve: {pergunta_id: valor}. Erro: CamposInvalidos em resposta_N.
+function validarRespostas(perguntas: Pergunta[], d: z.infer<typeof schemaPagina>): Record<string, string> {
+  const respostas: Record<string, string> = {};
+  const erros: { campo: string; codigo: string }[] = [];
+  perguntas.forEach((p, k) => {
+    const campo = `resposta_${NUMEROS[k]}` as const;
+    const v = d[campo];
+    if (!v) {
+      if (p.obrigatoria) erros.push({ campo, codigo: "resposta_obrigatoria" });
+      return;
+    }
+    if ((p.tipo === "escolha_unica" && !(p.opcoes ?? []).includes(v)) || (p.tipo === "sim_nao" && v !== "sim" && v !== "nao")) {
+      erros.push({ campo, codigo: "resposta_invalida" });
+      return;
+    }
+    respostas[p.id] = v;
+  });
+  if (erros.length) throw new CamposInvalidos(erros);
+  return respostas;
+}
+
 // Inscrição pela página (6.2, 11.15): Turnstile, 5 por IP a cada 10 min, nasce pendente_email
 // (segura a vaga 30 min se havia vaga) e o e-mail leva o link /confirmar. Nunca diz se o e-mail já
 // estava inscrito: nesse caso, os links vão de novo por e-mail e a resposta é a mesma. Passado o
@@ -94,20 +119,15 @@ function recusaPeloEstado(e: EventoPublico): string | null {
 // requisição, o slug e o corpo. Devolve: se a pessoa vai para a espera (para a mensagem da tela).
 export async function registerFromPage(req: Request, slug: string, corpo: unknown): Promise<{ espera: boolean }> {
   const d = ler(schemaPagina, corpo);
-  await barreira(req, d.turnstile, "inscricao_pagina");
+  await barreira(req, d.turnstile);
   const e = await requireEventoPublicado(slug);
   await expirarPendentes(e);
   const recusa = recusaPeloEstado(e);
   if (recusa) throw new DomainError(recusa);
   const espera = estadoPublico(e).tipo === "espera";
+  const respostas = validarRespostas((await listQuestions(e.id)).slice(0, PERGUNTAS_MAX), d);
   if (!(await podeMandarEmail(d.email))) return { espera };
 
-  const perguntas = (await listQuestions(e.id)).slice(0, PERGUNTAS_MAX);
-  const respostas: Record<string, string> = {};
-  perguntas.forEach((p, k) => {
-    const v = d[`resposta_${NUMEROS[k]}`];
-    if (v) respostas[p.id] = v;
-  });
   const { token, hash } = generateToken();
   const { data, error } = await db().rpc("ev_fn_inscrever", {
     p_evento: e.id,
@@ -136,28 +156,62 @@ export async function registerFromPage(req: Request, slug: string, corpo: unknow
   return { espera };
 }
 
-// Manda de novo o link certo de uma inscrição ativa: ingresso novo (confirmada ou espera) ou link
-// de confirmação novo (pendente no prazo). Já passou pelo limite de e-mails.
+// Manda de novo o link certo de uma inscrição ativa (já passou pelo limite de e-mails):
+// - confirmada ou espera: link de reemissão (30 min). O ingresso só troca quando a própria pessoa
+//   abre o link e confirma; até lá o atual continua valendo (quem sabe só o e-mail não derruba o QR);
+// - pendente no prazo: link de confirmação novo (o anterior deixa de valer; o prazo não muda).
 async function reenviarDaInscricao(ev: EventoComOrg, inscricaoId: string, email: string): Promise<void> {
-  const { data, error } = await db().rpc("ev_fn_novo_ingresso", { p_inscricao: inscricaoId });
-  if (error) throw error;
-  const n = data[0];
-  if (!n) return;
-  if (n.tipo === "confirmacao") {
-    const { data: i } = await db().from("ev_inscricoes").select("segura_vaga").eq("id", inscricaoId).single();
-    await notifyPending(ev, { id: inscricaoId, email }, n.token, !i?.segura_vaga);
+  const { data: i, error: e1 } = await db().from("ev_inscricoes").select("situacao, segura_vaga").eq("id", inscricaoId).single();
+  if (e1) throw e1;
+  if (i.situacao === "pendente_email") {
+    const { data, error } = await db().rpc("ev_fn_novo_ingresso", { p_inscricao: inscricaoId });
+    if (error) throw error;
+    if (data[0]?.tipo === "confirmacao") await notifyPending(ev, { id: inscricaoId, email }, data[0].token, !i.segura_vaga);
     return;
   }
-  const { data: i, error: e2 } = await db().from("ev_inscricoes").select("posicao_espera").eq("id", inscricaoId).single();
+  const { token, hash } = generateToken();
+  const { data: ok, error } = await db().rpc("ev_fn_pede_reemissao", { p_inscricao: inscricaoId, p_token_hash: hash });
+  if (error) throw error;
+  if (ok) await notifyReissueRequest(ev, { id: inscricaoId, email }, token);
+}
+
+// O que a página /novo-ingresso/{token} mostra antes do clique (só leitura). Devolve: título e slug
+// do evento, ou o código do motivo.
+export async function previewReissue(token: string): Promise<{ titulo: string; slug: string } | { codigo: string }> {
+  if (!TOKEN.test(token)) return { codigo: "reemissao_invalida" };
+  const { data, error } = await db()
+    .from("ev_inscricoes")
+    .select("reemissao_ate, situacao, ev_eventos!inner(titulo, slug)")
+    .eq("reemissao_token_hash", hashToken(token))
+    .maybeSingle();
+  if (error) throw error;
+  if (!data || !data.reemissao_ate || new Date(data.reemissao_ate) <= new Date() || !["confirmada", "lista_espera"].includes(data.situacao)) {
+    return { codigo: "reemissao_invalida" };
+  }
+  return { titulo: data.ev_eventos.titulo, slug: data.ev_eventos.slug };
+}
+
+// Gera o ingresso novo (6.2, 11.10): o botão da página /novo-ingresso. O antigo deixa de valer e o
+// novo também vai por e-mail (com .ics na confirmada). Recebe: o token do link de reemissão.
+// Devolve: o token do ingresso novo. Erro: reemissao_invalida (usado, vencido ou inexistente).
+export async function reissueTicket(token: string): Promise<string> {
+  if (!TOKEN.test(token)) throw new DomainError("reemissao_invalida", 410);
+  const { data, error } = await db().rpc("ev_fn_reemite_ingresso", { p_token_hash: hashToken(token) });
+  if (error) throw error;
+  const r = data[0];
+  if (!r) throw new DomainError("reemissao_invalida", 410);
+  const { data: i, error: e2 } = await db().from("ev_inscricoes").select("email, posicao_espera, evento_id").eq("id", r.inscricao_id).single();
   if (e2) throw e2;
-  await notifyResent(ev, { id: inscricaoId, email, posicao_espera: i.posicao_espera }, n.token);
+  const ev = await eventWithOrg(i.evento_id);
+  if (ev) await notifyResent(ev, { id: r.inscricao_id, email: i.email, posicao_espera: i.posicao_espera }, r.token);
+  return r.token;
 }
 
 // "Perdi meu ingresso" (6.2): o e-mail recebe de novo os links da inscrição daquele evento. A
 // resposta é sempre a mesma, exista inscrição ou não. Turnstile, limite por IP e 3 por e-mail por hora.
 export async function resendLinks(req: Request, slug: string, corpo: unknown): Promise<void> {
   const d = ler(schemaReenvio, corpo);
-  await barreira(req, d.turnstile, "reenvio_pagina");
+  await barreira(req, d.turnstile);
   const e = EVENTO_SLUG.test(slug) ? await getPublicEvent(slug) : null;
   if (!e) return;
   if (!(await podeMandarEmail(d.email))) return;
@@ -250,6 +304,14 @@ export async function cancelByTicket(token: string): Promise<void> {
   await notifyCancelled(ing.evento, { id: ing.inscricao.id, email: i.email });
   await notifyPromoted(ing.evento, data);
   invalidar(tagEvento(ing.evento.slug), tagOrganizacao(ing.evento.organizacao.slug));
+}
+
+// Link da transmissão no /i (11.13): só para confirmada, a partir de 1 h antes do início.
+// Recebe: o ingresso e o instante. Devolve: o link ou null.
+export function linkOnlineVisivel(ing: Ingresso, agora = new Date()): string | null {
+  const e = ing.evento;
+  if (e.formato !== "online" || ing.inscricao.situacao !== "confirmada" || !e.link_online) return null;
+  return agora.getTime() >= new Date(e.inicio_em).getTime() - LINK_ONLINE_ANTES_MS ? e.link_online : null;
 }
 
 // .ics do ingresso (14.3). Recebe: o token. Devolve: o arquivo, ou null se o link não vale.

@@ -9,7 +9,7 @@ import { previewConfirmation } from "@/server/registrations/pagina";
 import styles from "@/app/cartao.module.css";
 
 // Link com token: fora da busca (17).
-export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "same-origin" };
 
 type Props = PageProps<"/confirmar/[token]">;
 

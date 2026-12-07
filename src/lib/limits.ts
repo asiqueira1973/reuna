@@ -97,7 +97,6 @@ export const NOME_MAX = 120;
 export const PAGINA_INSCRICOES_POR_IP = 5; // a cada PAGINA_JANELA_IP_S
 export const PAGINA_JANELA_IP_S = 600;
 export const EMAILS_CONFIRMACAO_POR_HORA = 3; // por e-mail (inscrição, "Perdi meu ingresso")
-export const PENDENTE_MIN = 30; // prazo do link de confirmação (o banco usa o mesmo valor)
 export const LINK_ONLINE_ANTES_MS = 60 * 60 * 1000; // link da transmissão aparece 1 h antes
 export const EMAIL_MAX = 254;
 export const QR_PREFIXO = "EV1:"; // conteúdo do QR: EV1:{token} e nada mais (11.11)
