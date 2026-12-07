@@ -111,10 +111,12 @@ export async function notifyEventChanged(e: EventoComOrg): Promise<number> {
 export async function afterPublishedEdit(antes: Evento, usuarioId: string, origem: "formulario" | "mcp"): Promise<void> {
   const depois = await eventWithOrg(antes.id);
   if (!depois || depois.situacao !== "publicado") return;
-  if (mudouParaInscritos(antes, depois)) await notifyEventChanged(depois);
+  // Primeiro promove (a vaga é da espera; enquanto houver espera, ev_fn_inscrever não confirma
+  // quem chega), depois avisa.
   if (depois.capacidade > antes.capacidade) {
     const { data, error } = await db().rpc("ev_fn_preenche_vagas", { p_usuario: usuarioId, p_organizacao: depois.organizacao_id, p_evento: depois.id, p_trilha_origem: origem });
     if (error) throw error;
     await notifyPromoted(depois, data);
   }
+  if (mudouParaInscritos(antes, depois)) await notifyEventChanged(depois);
 }

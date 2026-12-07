@@ -67,11 +67,12 @@ export const formularioInscricao: DefinicaoFormulario<typeof schemaInscricao> = 
       if (p.tipo === "sim_nao") return { ...base, tipo: "radio", opcoes: [{ valor: "sim", rotulo: "Sim" }, { valor: "nao", rotulo: "Não" }] };
       return { ...base, tipo: "texto", max: RESPOSTA_MAX };
     });
-    const valores: Valores = { evento: e.id, nome: str(args.nome) || ctx.usuario.nome, consentimento: false };
+    // O valor é o slug: abre também o evento não listado, que pelo id não se acha (13.3).
+    const valores: Valores = { evento: e.slug, nome: str(args.nome) || ctx.usuario.nome, consentimento: false };
     NUMEROS.slice(0, perguntas.length).forEach((n) => (valores[`resposta_${n}`] = str(args[`resposta_${n}`])));
     return {
       campos: [
-        { tipo: "select", nome: "evento", rotulo: c.evento, opcoes: [{ valor: e.id, rotulo: `${e.titulo} · ${dataCurta(e.inicio_em, e.fuso)}` }], obrigatorio: true },
+        { tipo: "select", nome: "evento", rotulo: c.evento, opcoes: [{ valor: e.slug, rotulo: `${e.titulo} · ${dataCurta(e.inicio_em, e.fuso)}` }], obrigatorio: true },
         { tipo: "texto", nome: "nome", rotulo: c.nome, obrigatorio: true, max: NOME_MAX },
         ...camposPerguntas,
         { tipo: "marcar", nome: "consentimento", rotulo: c.consentimento(e.organizacao.nome), obrigatorio: true },
@@ -102,7 +103,7 @@ export const formularioInscricao: DefinicaoFormulario<typeof schemaInscricao> = 
     let resumo: string;
     if (!r.nova) resumo = m.jaInscrito(m.situacao[r.situacao]);
     else if (r.situacao === "lista_espera") resumo = m.espera(r.posicao ?? 1);
-    else resumo = `${m.confirmada(e.titulo)}${r.token ? ` ${urlIngresso(r.token)}` : ""}`;
+    else resumo = `${m.confirmada}${r.token ? ` ${urlIngresso(r.token)}` : ""}`;
     return { ok: true, ids: [r.inscricaoId], resumo };
   },
   previa: true,
@@ -146,8 +147,8 @@ export const formularioCancelarInscricao: DefinicaoFormulario<typeof schemaCance
   },
   schema: schemaCancelar,
   async gravar(d, ctx, origem) {
-    const r = await cancelRegistration(ctx.usuario, d.inscricao, origem);
-    return { ok: true, ids: [d.inscricao], resumo: k.resumo(r.titulo) };
+    await cancelRegistration(ctx.usuario, d.inscricao, origem);
+    return { ok: true, ids: [d.inscricao], resumo: k.resumo };
   },
   previa: true,
 };

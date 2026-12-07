@@ -534,7 +534,7 @@ Cada página existe porque **não cabe no chat**. Sem motivo, não existe.
 | 11.15 | Limite na página: 5 inscrições por IP a cada 10 min; 3 e-mails de confirmação por e-mail por hora; Turnstile obrigatório | `ev_limites` + Turnstile |
 | 11.16 | Mensagens: até 5 por evento por dia, só a inscritos do próprio evento; rodapé com o motivo do e-mail e o link de cancelar a inscrição | servidor |
 | 11.17 | Mudança de data, horário, local ou link em evento publicado envia e-mail automático aos ativos ("O evento mudou") | servidor |
-| 11.18 | Capacidade não pode ficar abaixo das ocupadas; aumento promove a espera | `ev_fn_alterar_capacidade` |
+| 11.18 | Capacidade não pode ficar abaixo das ocupadas; aumento promove a espera | `ev_fn_preenche_vagas` |
 | 11.19 | Classes: C e O direto pelo agente; F só por `salvar_*` (ou prévia confirmada); D só por `salvar_*` ou pela página `/confirmar-acao` | servidor + hook |
 | 11.20 | Nenhuma ferramenta visível ao modelo executa ação D | hook + teste |
 | 11.21 | Organização: até 3 criadas por usuário (instância aberta); `CRIACAO_ORG_EMAILS` libera sem limite; `EMAILS_BLOQUEADOS` bloqueia | servidor |

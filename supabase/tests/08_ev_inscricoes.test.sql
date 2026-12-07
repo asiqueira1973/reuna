@@ -3,7 +3,7 @@
 -- só o dono cancela; situação protegida; aumento de capacidade e expiração promovem; ligação por e-mail.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(36);
 
 select public.ev_fn_entra_usuario('sub-eva', 'eva@teste.dev', 'Eva');
 select public.ev_fn_entra_usuario('sub-ana', 'ana@teste.dev', 'Ana');
@@ -96,9 +96,30 @@ select is((select count(*)::int from public.ev_fn_preenche_vagas((select v from 
   1, 'preenche a vaga nova com a espera');
 select is((select situacao::text from public.ev_inscricoes where id = (select inscricao_id from r where k = 'duda')), 'confirmada', 'Duda promovida');
 
+-- com gente na espera, quem chega não fura a fila mesmo com vaga sobrando (11.5)
+insert into r select 'edu', * from public.ev_fn_inscrever((select v from t where k = 'ev'), null, 'Edu', 'edu@x.dev', 'agente', pg_temp.resp('Iniciante'), null, 'mcp');
+update public.ev_eventos set capacidade = 4 where id = (select v from t where k = 'ev');
+insert into r select 'fe', * from public.ev_fn_inscrever((select v from t where k = 'ev'), null, 'Fe', 'fe@x.dev', 'agente', pg_temp.resp('Iniciante'), null, 'mcp');
+select is((select situacao from r where k = 'fe'), 'lista_espera', 'vaga sobrando com espera: vai para o fim da fila');
+select is((select inscricao_id from public.ev_fn_preenche_vagas((select v from t where k = 'eva'), (select v from t where k = 'org'), (select v from t where k = 'ev'), 'formulario')),
+  (select inscricao_id from r where k = 'edu'), 'a vaga vai para quem já esperava');
+
+-- período (11.3) e cancelamento depois do fim (11.8)
+update public.ev_eventos set inscricoes_fecham_em = now() - interval '1 minute' where id = (select v from t where k = 'ev');
+select throws_ok($$ select * from public.ev_fn_inscrever((select v from t where k = 'ev'), null, 'Gil', 'gil@x.dev', 'agente', pg_temp.resp('Iniciante'), null, 'mcp') $$,
+  'P0001', 'inscricoes_encerradas', 'depois do fechamento não inscreve');
+update public.ev_eventos set inscricoes_fecham_em = null, inscricoes_abrem_em = now() + interval '1 day' where id = (select v from t where k = 'ev');
+select throws_ok($$ select * from public.ev_fn_inscrever((select v from t where k = 'ev'), null, 'Gil', 'gil@x.dev', 'agente', pg_temp.resp('Iniciante'), null, 'mcp') $$,
+  'P0001', 'inscricoes_ainda_fechadas', 'antes da abertura não inscreve');
+update public.ev_eventos set inscricoes_abrem_em = null where id = (select v from t where k = 'ev');
+update public.ev_eventos set inicio_em = now() - interval '3 hours', fim_em = now() - interval '1 hour' where id = (select v from t where k = 'ev');
+select throws_ok($$ select * from public.ev_fn_cancelar_inscricao((select inscricao_id from r where k = 'ana'), 'participante', (select v from t where k = 'ana'), 'mcp') $$,
+  'P0001', 'cancelamento_encerrado', 'depois do fim não cancela');
+update public.ev_eventos set inicio_em = now() + interval '10 days', fim_em = now() + interval '10 days 2 hours' where id = (select v from t where k = 'ev');
+
 -- esgotado sem lista de espera
 update public.ev_eventos set lista_espera_ativa = false where id = (select v from t where k = 'ev');
-select throws_ok($$ select * from public.ev_fn_inscrever((select v from t where k = 'ev'), null, 'Edu', 'edu@x.dev', 'agente', pg_temp.resp('Iniciante'), null, 'mcp') $$,
+select throws_ok($$ select * from public.ev_fn_inscrever((select v from t where k = 'ev'), null, 'Hel', 'hel@x.dev', 'agente', pg_temp.resp('Iniciante'), null, 'mcp') $$,
   'P0001', 'esgotado', 'sem vaga e sem espera: esgotado');
 
 -- ligação por e-mail (11.9)

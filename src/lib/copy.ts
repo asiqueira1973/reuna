@@ -325,7 +325,8 @@ export const COPY_MCP = {
     `${titulo}, sem formulário (para clientes que não mostram formulários). Primeira chamada: devolve a prévia e um token_previa; nada é gravado. Mostre a prévia à pessoa e só envie confirmar=true depois que ela concordar.`,
   // Mensagens de inscrição devolvidas ao modelo (15).
   inscricao: {
-    confirmada: (evento: string) => `Pronto, sua vaga em ${evento} está garantida. O ingresso está no seu e-mail e aqui.`,
+    // Sem o título do evento: o resumo vai ao modelo e o título é texto de terceiros (20.3).
+    confirmada: "Pronto, sua vaga está garantida. O ingresso está no seu e-mail e neste link (pessoal, não compartilhe):",
     espera: (n: number) => `O evento lotou. Você é a ${n}ª pessoa na lista de espera. Se abrir vaga, você entra sozinho e recebe um e-mail.`,
     jaInscrito: (situacao: string) => `Você já estava inscrito neste evento (${situacao}). Nada mudou.`,
     situacao: { confirmada: "confirmada", lista_espera: "lista de espera", pendente_email: "esperando confirmar o e-mail", cancelada: "cancelada", expirada: "expirada" } as Record<string, string>,
@@ -352,7 +353,7 @@ export const COPY_MCP = {
       inscricao: "Inscrição",
       aviso: "Sua vaga vai para a próxima pessoa da lista de espera.",
       botao: "Cancelar inscrição",
-      resumo: (evento: string) => `Inscrição em ${evento} cancelada.`,
+      resumo: "Inscrição cancelada. Se havia lista de espera, a vaga foi para a próxima pessoa.",
     },
     conexoes: {
       titulo: "Conexões",

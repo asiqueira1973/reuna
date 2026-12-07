@@ -575,7 +575,10 @@ begin
   end loop;
 
   -- Vaga (11.4): contada com o evento travado.
-  v_vaga := public.ev_fn_ocupadas(p_evento) < v_e.capacidade;
+  -- Há vaga só se sobra lugar E ninguém espera: com gente na espera, quem chega entra no fim da
+  -- fila (a vaga é da espera, promovida por ev_fn_preenche_vagas ou pela faxina).
+  v_vaga := public.ev_fn_ocupadas(p_evento) < v_e.capacidade
+            and not exists (select 1 from public.ev_inscricoes where evento_id = p_evento and situacao = 'lista_espera');
   if not v_vaga and not v_e.lista_espera_ativa then
     raise exception 'esgotado' using errcode = 'P0001';
   end if;
@@ -1037,7 +1040,8 @@ begin
   update public.ev_inscricoes i set usuario_id = p_usuario
     from public.ev_usuarios u
    where u.id = p_usuario and i.usuario_id is null and i.email operator(extensions.=) u.email and i.anonimizada_em is null
-     and i.situacao <> 'pendente_email';
+     and i.situacao in ('confirmada', 'lista_espera', 'cancelada')
+     and (i.situacao <> 'cancelada' or i.confirmada_em is not null or i.ingresso_token_hash is not null);
   get diagnostics v_n = row_count;
   return v_n;
 end $$;

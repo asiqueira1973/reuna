@@ -85,7 +85,7 @@ describe("formulário de inscrição (10.2)", () => {
   it("abre preenchido com o nome da conta, o e-mail no aviso, a pergunta como campo, e não grava", async () => {
     const f = dados(await callTool(tAna, "abrir_formulario_inscricao", { evento: slug, resposta_1: "Avançado" }));
     const valores = f.valores as Record<string, unknown>;
-    expect(valores).toMatchObject({ evento: eventoId, nome: ana.nome, resposta_1: "Avançado", consentimento: false });
+    expect(valores).toMatchObject({ evento: slug, nome: ana.nome, resposta_1: "Avançado", consentimento: false });
     expect((f.avisos as string[])[0]).toContain(ana.email);
     expect((f.campos as { nome: string; rotulo: string }[]).find((c) => c.nome === "resposta_1")?.rotulo).toBe("Nível");
     expect((f.conteudo_de_terceiros as { perguntas: string[] }).perguntas).toEqual(["Nível"]);
@@ -182,6 +182,25 @@ describe("capacidade e espera (11.4, 11.5, 11.7)", () => {
     // 49 ativos (50 menos a cancelada) recebem "o evento mudou".
     expect(novos.filter((m) => m.subject === COPY_EMAIL.eventoAlterado.assunto(titulo))).toHaveLength(49);
     expect(novos.find((m) => m.subject === COPY_EMAIL.eventoAlterado.assunto(titulo))!.text).toContain("18h30");
+  });
+});
+
+describe("evento só com link e limite por usuário", () => {
+  it("o formulário inscreve em evento não listado com o valor que ele mesmo preencheu", async () => {
+    const t = await createTestToken(await createTestUser());
+    const f = dados(await callTool(t, "abrir_formulario_inscricao", { evento: `http://localhost:3060/e/${slugOculto}` }));
+    const ok = await callTool(t, "salvar_inscricao", { ...(f.valores as Record<string, unknown>), consentimento: true });
+    expect(ok.isError).toBeFalsy();
+    expect(ok.content[0].text).toMatch(/\/i\/[A-Za-z0-9_-]{43}/);
+    expect(ok.content[0].text).not.toContain("Oculto");
+  });
+  it("mais de 5 pedidos de inscrição no mesmo minuto são recusados (11.14)", async () => {
+    const t = await createTestToken(await createTestUser());
+    const rs = [];
+    for (let k = 0; k < 6; k++) rs.push(await callTool(t, "salvar_inscricao", inscricao({ evento: slugOculto })));
+    expect(rs.slice(0, 5).every((x) => !x.isError)).toBe(true);
+    expect(rs[5].isError).toBe(true);
+    expect(rs[5].content[0].text).toBe(ERROS.limite_excedido);
   });
 });
 
