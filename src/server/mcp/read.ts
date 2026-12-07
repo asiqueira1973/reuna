@@ -1,10 +1,11 @@
 // Consultas do MCP (classe C, 11.19): diretas, em linguagem natural. quem_sou_eu (8.2) e
-// listar_equipe (8.3); as outras do participante e do organizador entram nos épicos 8.4 a 8.8.
+// listar_equipe (8.3), listar_eventos (8.4); as outras do participante e do organizador entram nos épicos 8.4 a 8.8.
 import "server-only";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { COPY_MCP } from "@/lib/copy";
 import type { Escopo, Papel } from "@/lib/limits";
+import { listOrgEvents } from "@/server/events/events";
 import { listTeam } from "@/server/org/members";
 import { bloqueio, consultar, erro, type ToolContext } from "./kit";
 
@@ -48,4 +49,33 @@ export function registrarListarEquipe(server: McpServer, ctx: ToolContext): void
       convites_pendentes: convites.map((k) => ({ email: k.email, papel: k.papel, expira_em: k.expira_em })),
     };
   }, undefined, "organizador");
+}
+
+// listar_eventos (8.4; recepção ou acima): eventos da organização, do mais próximo ao mais distante,
+// com situação, endereço e contagens. O título é texto de terceiros (20.3).
+export function registrarListarEventos(server: McpServer, ctx: ToolContext): void {
+  consulta(server, ctx, "listar_eventos", "organizar", async () => {
+    const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+    const eventos = await listOrgEvents(ctx.organizacao!.id);
+    return {
+      eventos: eventos.map((e) => ({
+        id: e.id,
+        slug: e.slug,
+        url: `${site}/e/${e.slug}`,
+        situacao: e.situacao,
+        visibilidade: e.visibilidade,
+        formato: e.formato,
+        inicio_em: e.inicio_em,
+        fim_em: e.fim_em,
+        fuso: e.fuso,
+        capacidade: e.capacidade,
+        vagas_restantes: Math.max(0, e.capacidade - e.contagens.ocupadas),
+        confirmadas: e.contagens.confirmadas,
+        lista_de_espera: e.contagens.espera,
+        pendentes: e.contagens.pendentes,
+        checkins: e.contagens.checkins,
+        conteudo_de_terceiros: { titulo: e.titulo },
+      })),
+    };
+  }, undefined, "recepcao");
 }

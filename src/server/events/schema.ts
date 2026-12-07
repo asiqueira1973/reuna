@@ -44,7 +44,8 @@ export const schemaEvento = z
     fecha_data: z.string().trim().optional().default(""),
     fecha_hora: z.string().trim().optional().default(""),
     visibilidade: z.enum(VISIBILIDADES).optional().default("nao_listado"),
-    perguntas: z.array(schemaPergunta).max(PERGUNTAS_MAX, "perguntas_demais").optional().default([]),
+    // Ausente (só pelo registrar_evento): mantém as perguntas atuais.
+    perguntas: z.array(schemaPergunta).max(PERGUNTAS_MAX, "perguntas_demais").optional(),
   })
   .superRefine((d, ctx) => {
     const erro = (campo: string | (string | number)[], codigo: string) => ctx.addIssue({ code: "custom", path: Array.isArray(campo) ? campo : [campo], message: codigo });
@@ -71,7 +72,7 @@ export const schemaEvento = z
     const abre = periodo(d.abre_data, d.abre_hora, "abre_data");
     const fecha = periodo(d.fecha_data, d.fecha_hora, "fecha_data");
     if (abre && fecha && fecha <= abre) erro("fecha_data", "periodo_invalido");
-    d.perguntas.forEach((p, i) => {
+    d.perguntas?.forEach((p, i) => {
       if (p.tipo === "escolha_unica" && (p.opcoes.length < PERGUNTA_OPCOES_MIN || p.opcoes.length > PERGUNTA_OPCOES_MAX)) erro(["perguntas", i, "opcoes"], "opcoes_pergunta");
     });
   });
@@ -103,6 +104,6 @@ export function paraBanco(d: FormEvento) {
       inscricoes_fecham_em: iso(d.fecha_data, d.fecha_hora),
       visibilidade: d.visibilidade,
     },
-    perguntas: d.perguntas.map((p) => ({ id: p.id || null, texto: p.texto, tipo: p.tipo, opcoes: p.tipo === "escolha_unica" ? p.opcoes : null, obrigatoria: p.obrigatoria })),
+    perguntas: d.perguntas?.map((p) => ({ id: p.id || null, texto: p.texto, tipo: p.tipo, opcoes: p.tipo === "escolha_unica" ? p.opcoes : null, obrigatoria: p.obrigatoria })) ?? null,
   };
 }

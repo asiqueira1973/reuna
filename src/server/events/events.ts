@@ -3,7 +3,7 @@
 // de /e/{slug} (17). Nomes das colunas em português, como no banco (18).
 import "server-only";
 import { revalidateTag } from "next/cache";
-import { capacidadeAbaixo } from "@/lib/copy";
+import { capacidadeAbaixo, CHECKLIST_PUBLICACAO, ERROS } from "@/lib/copy";
 import { noFuso } from "@/lib/datas";
 import { db } from "@/server/db/client";
 import type { Database } from "@/server/db/types";
@@ -30,6 +30,17 @@ export function invalidar(...tags: string[]): void {
   }
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Acha um evento da organização pelo id ou pelo slug (o agente sem formulário conhece o slug).
+// Devolve: o evento ou null.
+export async function findOrgEvent(organizacaoId: string, ref: string): Promise<Evento | null> {
+  const q = db().from("ev_eventos").select("*").eq("organizacao_id", organizacaoId);
+  const { data, error } = await (UUID.test(ref) ? q.eq("id", ref) : q.eq("slug", ref.trim().toLowerCase())).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 // Itens que faltam para publicar (11.2), na mesma regra da ev_fn_publica_evento.
 export function checklistPublicacao(e: Pick<Evento, "descricao" | "inicio_em" | "formato" | "local_nome" | "cidade" | "uf" | "link_online">, agora = new Date()): string[] {
   const falta: string[] = [];
@@ -46,15 +57,21 @@ export async function saveEvent(usuarioId: string, org: { id: string; slug: stri
   const a = paraBanco(form);
   let slugAntigo: string | null = null;
   if (a.evento) {
-    const { data } = await db().from("ev_eventos").select("slug").eq("id", a.evento).eq("organizacao_id", org.id).maybeSingle();
-    slugAntigo = data?.slug ?? null;
+    const atual = await findOrgEvent(org.id, a.evento);
+    if (!atual) throw new CamposInvalidos([{ campo: "evento", codigo: "evento_invalido" }]);
+    a.evento = atual.id;
+    slugAntigo = atual.slug;
   }
+  // Sem a lista de perguntas, ficam as atuais (o agente editou só outros campos).
+  const perguntas =
+    a.perguntas ??
+    (a.evento ? (await listQuestions(a.evento)).map((p) => ({ id: p.id, texto: p.texto, tipo: p.tipo, opcoes: p.opcoes, obrigatoria: p.obrigatoria })) : []);
   const { data, error } = await db().rpc("ev_fn_salva_evento", {
     p_usuario: usuarioId,
     p_organizacao: org.id,
     p_evento: a.evento as string,
     p_dados: a.dados,
-    p_perguntas: a.perguntas,
+    p_perguntas: perguntas,
     p_origem: origem,
   });
   if (error) {
@@ -70,11 +87,17 @@ export async function saveEvent(usuarioId: string, org: { id: string; slug: stri
 
 // Publica ou despublica pelo banco. Recebe: quem, organização, id do evento e a origem.
 export async function setPublished(publicar: boolean, usuarioId: string, org: { id: string; slug: string }, eventoId: string, origem: Origem): Promise<string> {
-  const { data: e } = await db().from("ev_eventos").select("slug").eq("id", eventoId).eq("organizacao_id", org.id).maybeSingle();
+  const e = await findOrgEvent(org.id, eventoId);
   if (!e) throw new CamposInvalidos([{ campo: "evento", codigo: "evento_invalido" }]);
-  const { error } = await db().rpc(publicar ? "ev_fn_publica_evento" : "ev_fn_despublica_evento", { p_usuario: usuarioId, p_organizacao: org.id, p_evento: eventoId, p_origem: origem });
+  const { error } = await db().rpc(publicar ? "ev_fn_publica_evento" : "ev_fn_despublica_evento", { p_usuario: usuarioId, p_organizacao: org.id, p_evento: e.id, p_origem: origem });
   if (error) {
-    if (errorCode(error) === "evento_incompleto") throw new CamposInvalidos([{ campo: "evento", codigo: "evento_incompleto" }]);
+    const codigo = errorCode(error);
+    // O banco diz o que falta (csv); a mensagem lista os itens do checklist (11.2).
+    if (codigo === "evento_incompleto") {
+      const falta = String(error.details ?? "").split(",").filter(Boolean).map((k) => CHECKLIST_PUBLICACAO[k] ?? k);
+      throw new CamposInvalidos([{ campo: "evento", codigo, mensagem: [ERROS.evento_incompleto, ...falta].join(" ") }]);
+    }
+    if (codigo === "evento_nao_rascunho" || codigo === "evento_nao_publicado" || codigo === "evento_com_inscricoes") throw new CamposInvalidos([{ campo: "evento", codigo }]);
     throw error;
   }
   invalidar(tagEvento(e.slug), tagOrganizacao(org.slug), "sitemap");
@@ -139,18 +162,37 @@ export async function getPublicEvent(slug: string): Promise<EventoPublico | null
 }
 
 // Vitrine (11.29, 24.5): publicado + público. Com organização, só os que não terminaram (/o/{slug}).
-export async function listPublicEvents(opts: { organizacaoId?: string; futuros?: boolean } = {}): Promise<Pick<Evento, "slug" | "titulo" | "inicio_em" | "fim_em" | "fuso" | "formato" | "cidade" | "uf" | "atualizado_em">[]> {
+export async function listPublicEvents(opts: { organizacaoSlug?: string; futuros?: boolean } = {}): Promise<Pick<Evento, "slug" | "titulo" | "inicio_em" | "fim_em" | "fuso" | "formato" | "cidade" | "uf" | "atualizado_em">[]> {
   let q = db()
     .from("ev_eventos")
-    .select("slug, titulo, inicio_em, fim_em, fuso, formato, cidade, uf, atualizado_em, ev_organizacoes!inner(excluida_em)")
+    .select("slug, titulo, inicio_em, fim_em, fuso, formato, cidade, uf, atualizado_em, ev_organizacoes!inner(slug, excluida_em)")
     .eq("situacao", "publicado")
     .eq("visibilidade", "publico")
     .is("ev_organizacoes.excluida_em", null)
     .order("inicio_em", { ascending: true })
     .limit(1000);
-  if (opts.organizacaoId) q = q.eq("organizacao_id", opts.organizacaoId);
+  if (opts.organizacaoSlug) q = q.eq("ev_organizacoes.slug", opts.organizacaoSlug);
   if (opts.futuros) q = q.gt("fim_em", new Date().toISOString());
   const { data, error } = await q;
   if (error) throw error;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- tira o join da resposta
   return data.map(({ ev_organizacoes: _o, ...e }) => e);
+}
+
+export type EstadoPublico =
+  | { tipo: "cancelado" | "encerrado" | "fechado" | "esgotado" }
+  | { tipo: "abre_em"; quando: string }
+  | { tipo: "aberto" | "espera"; vagas: number };
+
+// O que a página /e/{slug} mostra no lugar do botão (11.3, 11.4, 12): cancelado, encerrado,
+// inscrições ainda não abertas, já fechadas, esgotado (com ou sem espera) ou aberto com as vagas.
+// Recebe: o evento com as ocupadas e o instante. Devolve: o estado.
+export function estadoPublico(e: Pick<Evento, "situacao" | "fim_em" | "inicio_em" | "inscricoes_abrem_em" | "inscricoes_fecham_em" | "capacidade" | "lista_espera_ativa"> & { ocupadas: number }, agora = new Date()): EstadoPublico {
+  if (e.situacao === "cancelado") return { tipo: "cancelado" };
+  if (e.situacao === "encerrado" || new Date(e.fim_em) <= agora) return { tipo: "encerrado" };
+  if (e.inscricoes_abrem_em && new Date(e.inscricoes_abrem_em) > agora) return { tipo: "abre_em", quando: e.inscricoes_abrem_em };
+  if (new Date(e.inscricoes_fecham_em ?? e.inicio_em) <= agora) return { tipo: "fechado" };
+  const vagas = Math.max(0, e.capacidade - e.ocupadas);
+  if (vagas > 0) return { tipo: "aberto", vagas };
+  return e.lista_espera_ativa ? { tipo: "espera", vagas: 0 } : { tipo: "esgotado" };
 }

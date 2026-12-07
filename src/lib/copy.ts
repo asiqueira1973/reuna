@@ -170,7 +170,7 @@ export const COPY_EVENTO = {
   inscricoesAbrem: (quando: string) => `As inscrições abrem em ${quando}.`,
   cancelado: "Este evento foi cancelado.",
   encerrado: "Este evento já aconteceu.",
-  fuso: (rotulo: string) => `(${rotulo})`,
+  fuso: (rotulo: string) => rotulo,
   quando: "Quando",
   onde: "Onde",
   sobre: "Sobre o evento",
