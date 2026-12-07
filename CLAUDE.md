@@ -3,7 +3,7 @@
 Leia `docs/briefing.md` antes de qualquer coisa. Quando existir, `spec.md` passa a ser a fonte única de verdade.
 
 ## Etapa atual
-Spec v0.2 aprovada. Implementação por épicos (seção 8), um plano em `plans/` por épico, `verifier` ao fim de cada um. 8.0 e 8.1 feitos (migration `ev_fundacao` aplicada no Producao 01 em 07/12/2026). 8.2 feito (migrations `ev_conector` e `ev_conector_ui` aplicadas no Producao 01 em 07/12/2026). 8.3 feito (migration `ev_equipe` aplicada no Producao 01 em 07/12/2026). 8.4 feito (migrations `ev_eventos` e `ev_evento_completo` aplicadas no Producao 01 em 07/12/2026). Em andamento: 8.5 (inscrições).
+Spec v0.2 aprovada. Implementação por épicos (seção 8), um plano em `plans/` por épico, `verifier` ao fim de cada um. 8.0 e 8.1 feitos (migration `ev_fundacao` aplicada no Producao 01 em 07/12/2026). 8.2 feito (migrations `ev_conector` e `ev_conector_ui` aplicadas no Producao 01 em 07/12/2026). 8.3 feito (migration `ev_equipe` aplicada no Producao 01 em 07/12/2026). 8.4 feito (migrations `ev_eventos` e `ev_evento_completo` aplicadas no Producao 01 em 07/12/2026). 8.5 feito (migrations `ev_inscricoes_fn` e `ev_inscricoes_fila` aplicadas no Producao 01 em 07/12/2026). Em andamento: 8.6 (inscrição pela página e ingresso).
 
 ## Comandos
 - Início de sessão na nuvem: `./scripts/sessao-nuvem.sh` (saudável: `sessao-nuvem: pronto em 4 s.`).
