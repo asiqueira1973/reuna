@@ -333,7 +333,7 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_promove_espera(evento, trilha_origem)` | função (8.5) | Com o evento travado, promove a menor posição enquanto houver vaga; devolve os promovidos com o token |
 | `ev_fn_vincula_inscricoes(usuario)` | função (8.5) | Liga as inscrições sem dono com o mesmo e-mail (11.9); no login e em `minhas_inscricoes` |
 | `ev_fn_confirmar_email(token_hash)` | função (8.6) | Pendente válida com `segura_vaga` vira `confirmada`; sem `segura_vaga`, trava o evento e vira `confirmada` se abriu vaga (e ninguém espera) ou `lista_espera` com a próxima posição; vencida devolve `expirado`; espera desligada no meio do caminho, `esgotado` (vira `expirada`). Toda confirmação ganha token de ingresso, também a espera (para o `/i`). Devolve o resultado em vez de erro |
-| `ev_fn_novo_ingresso(inscricao)` | função (8.6) | "Perdi meu ingresso": confirmada ou espera ganha token novo (`ingresso_versao + 1`, o antigo deixa de valer); pendente no prazo ganha link de confirmação novo |
+| `ev_fn_novo_ingresso(inscricao)` | função (8.6) | Confirmada ou espera ganha token novo (`ingresso_versao + 1`, o antigo deixa de valer), chamada só por `ev_fn_reemite_ingresso`; pendente no prazo ganha link de confirmação novo ("Perdi meu ingresso" e inscrição repetida) |
 | `ev_fn_pede_reemissao(inscricao, token_hash)` / `ev_fn_reemite_ingresso(token_hash)` | função (8.6) | "Perdi meu ingresso": o pedido grava só o hash do link `/novo-ingresso` (30 min) e não troca o ingresso; o clique, no prazo, troca (`ev_fn_novo_ingresso`) e apaga o pedido |
 | `ev_fn_cancelar_por_ingresso(token_hash)` | função (8.6) | Cancelar pelo link `/i`: mesma regra 11.8 do participante; promove na mesma transação |
 | `ev_fn_cancelar_inscricao(inscricao, por, usuario, trilha_origem)` | função (8.5) | Trava o evento, confere o dono (participante) ou o papel (organização) e a 11.8, cancela e **na mesma transação** promove o primeiro da espera (11.5); devolve os promovidos com o token para o servidor mandar os e-mails |
@@ -491,6 +491,7 @@ Cada página existe porque **não cabe no chat**. Sem motivo, não existe.
 | `/convite/aceito` | convidado | Fim do aceite, fora do chat: explica como conectar o assistente com "Organizar eventos" para a organização nova |
 | `/e/{slug}` | público | Quem não usa agente se inscreve aqui; link compartilhável em redes; SEO |
 | `/confirmar/{token}` | participante sem conta | Prova a posse do e-mail; o clique vem do e-mail |
+| `/novo-ingresso/{token}` | participante sem conta | "Perdi meu ingresso": o ingresso só troca pelo clique de quem tem o e-mail (8.6) |
 | `/i/{token}` | participante | Mostrar o QR na porta sem depender do chat (sinal fraco, agente lento, sem conta); .ics |
 | `/o/{slug}` | público | Lista de eventos públicos da organização; link na bio do organizador |
 | `/checkin/{evento}` | recepção | **Câmera**: formulário no chat roda em iframe sem acesso garantido à câmera; leitura contínua e rápida |
