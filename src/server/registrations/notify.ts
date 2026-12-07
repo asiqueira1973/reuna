@@ -1,0 +1,120 @@
+// E-mails das inscrições (seções 11.5, 11.10, 11.17 e 15): confirmação, espera, promoção,
+// cancelamento e "o evento mudou". Remetente "{organização} via {produto}" e reply-to no contato
+// da organização. O token do ingresso só existe no link do e-mail; a chave de idempotência leva
+// um pedaço do hash, para que um ingresso novo gere e-mail novo.
+import "server-only";
+import { COPY_EVENTO, FUSO_ROTULO } from "@/lib/copy";
+import { periodoPorExtenso } from "@/lib/datas";
+import { FUSO_PADRAO } from "@/lib/limits";
+import { hashToken } from "@/server/auth/tokens";
+import { db } from "@/server/db/client";
+import type { Database } from "@/server/db/types";
+import { enqueue } from "@/server/email/outbox";
+import { eventoAlterado, inscricaoCancelada, inscricaoConfirmada, inscricaoEspera, inscricaoPromovida, type EventoDoEmail } from "@/server/email/templates";
+
+type Evento = Database["public"]["Tables"]["ev_eventos"]["Row"];
+export type EventoComOrg = Evento & { organizacao: { nome: string; slug: string; email_contato: string } };
+export type Promovido = { inscricao_id: string; token: string };
+
+const site = () => process.env.NEXT_PUBLIC_SITE_URL ?? "";
+export const urlEvento = (slug: string) => `${site()}/e/${slug}`;
+export const urlIngresso = (token: string) => `${site()}/i/${token}`;
+
+// Data por extenso (com o fuso quando não é o de Brasília, 17) e local ou "Online".
+export function dadosDoEmail(e: EventoComOrg): EventoDoEmail {
+  const periodo = periodoPorExtenso(e.inicio_em, e.fim_em, e.fuso);
+  const quando = e.fuso === FUSO_PADRAO ? periodo : `${periodo} (${FUSO_ROTULO[e.fuso] ?? e.fuso})`;
+  const onde =
+    e.formato === "online"
+      ? COPY_EVENTO.online
+      : [e.local_nome, e.endereco, [e.cidade, e.uf].filter(Boolean).join("/")].filter((x) => x && x.trim()).join(", ");
+  return { titulo: e.titulo, organizacao: e.organizacao.nome, quando, onde };
+}
+
+// Evento com a organização, pelo id (para e-mails disparados fora da página).
+export async function eventWithOrg(eventoId: string): Promise<EventoComOrg | null> {
+  const { data, error } = await db().from("ev_eventos").select("*, ev_organizacoes!inner(nome, slug, email_contato)").eq("id", eventoId).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const { ev_organizacoes: o, ...e } = data;
+  return { ...e, organizacao: o };
+}
+
+function remetente(e: EventoComOrg) {
+  return { organizacaoId: e.organizacao_id, replyTo: e.organizacao.email_contato, fromName: e.organizacao.nome };
+}
+
+// Confirmada ou na espera, logo depois de inscrever. Recebe: evento, inscrição (id, e-mail),
+// situação, posição e o token do ingresso (só na confirmada).
+export async function notifyRegistered(e: EventoComOrg, i: { id: string; email: string }, situacao: string, posicao: number | null, token: string | null): Promise<void> {
+  const dados = dadosDoEmail(e);
+  if (situacao === "confirmada" && token) {
+    const m = inscricaoConfirmada(dados, urlIngresso(token));
+    await enqueue({ tipo: "inscricao_confirmada", email: i.email, chave: `inscricao_confirmada:${i.id}:${hashToken(token).slice(0, 16)}`, assunto: m.assunto, html: m.html, texto: m.texto, inscricaoId: i.id, ...remetente(e) });
+  } else if (situacao === "lista_espera" && posicao) {
+    const m = inscricaoEspera(dados, posicao, urlEvento(e.slug));
+    await enqueue({ tipo: "lista_espera", email: i.email, chave: `lista_espera:${i.id}`, assunto: m.assunto, html: m.html, texto: m.texto, inscricaoId: i.id, ...remetente(e) });
+  }
+}
+
+// Cancelada pela própria pessoa.
+export async function notifyCancelled(e: EventoComOrg, i: { id: string; email: string }): Promise<void> {
+  const m = inscricaoCancelada(dadosDoEmail(e), urlEvento(e.slug));
+  await enqueue({ tipo: "inscricao_cancelada", email: i.email, chave: `inscricao_cancelada:${i.id}`, assunto: m.assunto, html: m.html, texto: m.texto, inscricaoId: i.id, ...remetente(e) });
+}
+
+// Promovidos da espera (11.5): cada um recebe o e-mail com o ingresso novo. Recebe: o evento e a
+// lista que a função do banco devolveu (id e token em claro).
+export async function notifyPromoted(e: EventoComOrg, promovidos: Promovido[]): Promise<void> {
+  if (!promovidos.length) return;
+  const { data, error } = await db().from("ev_inscricoes").select("id, email").in("id", promovidos.map((p) => p.inscricao_id));
+  if (error) throw error;
+  const email = new Map(data.map((x) => [x.id, x.email]));
+  const dados = dadosDoEmail(e);
+  for (const p of promovidos) {
+    const para = email.get(p.inscricao_id);
+    if (!para) continue;
+    const m = inscricaoPromovida(dados, urlIngresso(p.token));
+    await enqueue({ tipo: "inscricao_promovida", email: para, chave: `inscricao_promovida:${p.inscricao_id}:${hashToken(p.token).slice(0, 16)}`, assunto: m.assunto, html: m.html, texto: m.texto, inscricaoId: p.inscricao_id, ...remetente(e) });
+  }
+}
+
+// Campos cuja mudança num evento publicado avisa os inscritos (11.17): data, horário, local e link.
+const CAMPOS_AVISADOS = ["inicio_em", "fim_em", "fuso", "formato", "local_nome", "endereco", "cidade", "uf", "link_online"] as const;
+
+// Diz se a edição mudou algo que os inscritos precisam saber. Compara instantes como datas.
+export function mudouParaInscritos(antes: Evento, depois: Evento): boolean {
+  return CAMPOS_AVISADOS.some((k) => {
+    const a = antes[k];
+    const b = depois[k];
+    if (k === "inicio_em" || k === "fim_em") return new Date(a as string).getTime() !== new Date(b as string).getTime();
+    return (a ?? "") !== (b ?? "");
+  });
+}
+
+// "O evento mudou" (11.17) para todos os ativos (confirmada, espera e pendente). A chave leva o
+// instante da edição: duas edições, dois avisos; a mesma edição, um só.
+export async function notifyEventChanged(e: EventoComOrg): Promise<number> {
+  const { data, error } = await db().from("ev_inscricoes").select("id, email").eq("evento_id", e.id).in("situacao", ["confirmada", "lista_espera", "pendente_email"]);
+  if (error) throw error;
+  const m = eventoAlterado(dadosDoEmail(e), urlEvento(e.slug));
+  const versao = new Date(e.atualizado_em).getTime();
+  for (const i of data) {
+    await enqueue({ tipo: "evento_alterado", email: i.email, chave: `evento_alterado:${i.id}:${versao}`, assunto: m.assunto, html: m.html, texto: m.texto, inscricaoId: i.id, ...remetente(e) });
+  }
+  return data.length;
+}
+
+// Depois de editar um evento publicado: avisa os inscritos se data, horário, local ou link mudaram
+// (11.17) e, se a capacidade aumentou, promove da espera até encher (11.18). Recebe: o evento
+// antes da edição, quem editou e a origem.
+export async function afterPublishedEdit(antes: Evento, usuarioId: string, origem: "formulario" | "mcp"): Promise<void> {
+  const depois = await eventWithOrg(antes.id);
+  if (!depois || depois.situacao !== "publicado") return;
+  if (mudouParaInscritos(antes, depois)) await notifyEventChanged(depois);
+  if (depois.capacidade > antes.capacidade) {
+    const { data, error } = await db().rpc("ev_fn_preenche_vagas", { p_usuario: usuarioId, p_organizacao: depois.organizacao_id, p_evento: depois.id, p_trilha_origem: origem });
+    if (error) throw error;
+    await notifyPromoted(depois, data);
+  }
+}

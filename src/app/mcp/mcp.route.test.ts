@@ -36,9 +36,12 @@ describe("autenticação (6.3)", () => {
 });
 
 describe("ferramentas por escopo e papel (5.1)", () => {
-  it("só participar: quem_sou_eu e conexões, nenhuma ferramenta do organizador", async () => {
+  it("só participar: as do participante (8.5), nenhuma ferramenta do organizador", async () => {
     const n = await nomes(tParticipante);
-    expect(n).toEqual(["abrir_formulario_conexoes", "opcoes_conexoes", "quem_sou_eu", "salvar_conexoes"]);
+    expect(n).toEqual([
+      "abrir_formulario_cancelar_inscricao", "abrir_formulario_conexoes", "abrir_formulario_inscricao", "buscar_eventos", "minhas_inscricoes",
+      "opcoes_cancelar_inscricao", "opcoes_conexoes", "opcoes_inscricao", "quem_sou_eu", "salvar_cancelar_inscricao", "salvar_conexoes", "salvar_inscricao", "ver_evento",
+    ]);
     const quem = dados(await callTool(tParticipante, "quem_sou_eu"));
     expect(quem).toMatchObject({ usuario: { email: participante.email }, escopos: ["participar"], organizacao: null });
   });
