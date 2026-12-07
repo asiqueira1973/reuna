@@ -34,6 +34,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ev_credenciais": {
+                  Row: {
+                    "cliente_id": string,"criado_em": string,"escopos": (string)[],"id": string,"organizacao_id": string | null,"prefixo": string,"revogada_em": string | null,"ultimo_uso_em": string | null,"usuario_id": string,"valor_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cliente_id": string,"criado_em"?: string,"escopos": (string)[],"id"?: string,"organizacao_id"?: string | null,"prefixo": string,"revogada_em"?: string | null,"ultimo_uso_em"?: string | null,"usuario_id": string,"valor_hash": string
+                  }
+                  Update: {
+                    "cliente_id"?: string,"criado_em"?: string,"escopos"?: (string)[],"id"?: string,"organizacao_id"?: string | null,"prefixo"?: string,"revogada_em"?: string | null,"ultimo_uso_em"?: string | null,"usuario_id"?: string,"valor_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ev_credenciais_cliente_id_fkey"
+      columns: ["cliente_id"]
+isOneToOne: false
+      referencedRelation: "ev_oauth_clientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ev_credenciais_organizacao_id_fkey"
+      columns: ["organizacao_id"]
+isOneToOne: false
+      referencedRelation: "ev_organizacoes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ev_credenciais_usuario_id_fkey"
+      columns: ["usuario_id"]
+isOneToOne: false
+      referencedRelation: "ev_usuarios"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ev_limites": {
                   Row: {
                     "acao": string,"chave": string,"contagem": number,"janela_inicio": string
@@ -68,6 +100,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "ev_membros_usuario_id_fkey"
+      columns: ["usuario_id"]
+isOneToOne: false
+      referencedRelation: "ev_usuarios"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ev_oauth_clientes": {
+                  Row: {
+                    "buscado_em": string | null,"cache_ate": string | null,"client_id": string,"criado_em": string,"id": string,"nome": string,"redirect_uris": (string)[],"tipo": Database["public"]['Enums']["ev_tipo_cliente"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "buscado_em"?: string | null,"cache_ate"?: string | null,"client_id": string,"criado_em"?: string,"id"?: string,"nome": string,"redirect_uris": (string)[],"tipo": Database["public"]['Enums']["ev_tipo_cliente"]
+                  }
+                  Update: {
+                    "buscado_em"?: string | null,"cache_ate"?: string | null,"client_id"?: string,"criado_em"?: string,"id"?: string,"nome"?: string,"redirect_uris"?: (string)[],"tipo"?: Database["public"]['Enums']["ev_tipo_cliente"]
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"ev_oauth_codigos": {
+                  Row: {
+                    "cliente_id": string,"code_challenge": string,"codigo_hash": string,"credencial_id": string | null,"criado_em": string,"escopos": (string)[],"expira_em": string,"organizacao_id": string | null,"redirect_uri": string,"usado_em": string | null,"usuario_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cliente_id": string,"code_challenge": string,"codigo_hash": string,"credencial_id"?: string | null,"criado_em"?: string,"escopos": (string)[],"expira_em": string,"organizacao_id"?: string | null,"redirect_uri": string,"usado_em"?: string | null,"usuario_id": string
+                  }
+                  Update: {
+                    "cliente_id"?: string,"code_challenge"?: string,"codigo_hash"?: string,"credencial_id"?: string | null,"criado_em"?: string,"escopos"?: (string)[],"expira_em"?: string,"organizacao_id"?: string | null,"redirect_uri"?: string,"usado_em"?: string | null,"usuario_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ev_oauth_codigos_cliente_id_fkey"
+      columns: ["cliente_id"]
+isOneToOne: false
+      referencedRelation: "ev_oauth_clientes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ev_oauth_codigos_credencial_id_fkey"
+      columns: ["credencial_id"]
+isOneToOne: false
+      referencedRelation: "ev_credenciais"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ev_oauth_codigos_organizacao_id_fkey"
+      columns: ["organizacao_id"]
+isOneToOne: false
+      referencedRelation: "ev_organizacoes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ev_oauth_codigos_usuario_id_fkey"
       columns: ["usuario_id"]
 isOneToOne: false
       referencedRelation: "ev_usuarios"
@@ -128,18 +212,33 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "ev_fn_cria_organizacao":
+            "ev_fn_conta_limite":
+{ Args: { "p_acao": string,"p_chave": string,"p_janela_s": number,"p_max": number }; Returns: boolean
+                           },
+"ev_fn_cria_codigo_oauth":
+{ Args: { "p_cliente": string,"p_code_challenge": string,"p_codigo_hash": string,"p_escopos": (string)[],"p_organizacao": string,"p_redirect_uri": string,"p_usuario": string,"p_validade_s": number }; Returns: undefined
+                           },
+"ev_fn_cria_organizacao":
 { Args: { "p_email_contato": string,"p_limite": number,"p_nome": string,"p_slug": string,"p_usuario": string }; Returns: string
+                           },
+"ev_fn_edita_organizacao":
+{ Args: { "p_descricao": string,"p_email_contato": string,"p_nome": string,"p_organizacao": string,"p_origem": string,"p_slug": string,"p_usuario": string }; Returns: undefined
                            },
 "ev_fn_entra_usuario":
 { Args: { "p_email": string,"p_google_sub": string,"p_nome": string }; Returns: Json
                            },
 "ev_fn_registra_trilha":
 { Args: { "p_ator_tipo": string,"p_ator_usuario": string,"p_dados"?: Json,"p_evento": string,"p_inscricao": string,"p_organizacao": string,"p_origem": string,"p_tipo": string }; Returns: number
+                           },
+"ev_fn_revoga_credencial":
+{ Args: { "p_credencial": string,"p_usuario": string }; Returns: undefined
+                           },
+"ev_fn_troca_codigo_oauth":
+{ Args: { "p_challenge_do_verifier": string,"p_cliente": string,"p_codigo_hash": string,"p_redirect_uri": string,"p_token_hash": string,"p_token_prefixo": string }; Returns: string
                            }
           }
           Enums: {
-            "ev_papel": "administrador"|"organizador"|"recepcao"
+            "ev_papel": "administrador"|"organizador"|"recepcao","ev_tipo_cliente": "dcr"|"cimd"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -255,7 +354,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "ev_papel": ["administrador", "organizador", "recepcao"]
+            "ev_papel": ["administrador", "organizador", "recepcao"],"ev_tipo_cliente": ["dcr", "cimd"]
           }
         }
 } as const

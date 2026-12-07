@@ -304,9 +304,9 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 
 **`ev_notificacoes`** (fila de e-mail) — `id` uuid pk · `tipo` text · `email` citext · `inscricao_id` nulo (e-mail de equipe ou alerta) · `organizacao_id` nulo (alerta da instância) · `assunto` text · `corpo_html` text nulo (apagado após 30 dias, 11.27) · `anexo_ics` text nulo (só confirmação) · `chave_idempotencia` text unique · `situacao` ev_situacao_notificacao default `pendente` · `tentativas` smallint default 0 · `enviada_em` nulo · `erro` text nulo · `criado_em`.
 
-**`ev_oauth_clientes`** — `id` uuid pk · `client_id` text unique (uuid para DCR, URL para CIMD) · `tipo` ev_tipo_cliente · `nome` text · `redirect_uris` text[] · `buscado_em` nulo (só CIMD) · `criado_em`.
+**`ev_oauth_clientes`** — `id` uuid pk · `client_id` text unique (uuid para DCR, URL para CIMD) · `tipo` ev_tipo_cliente · `nome` text · `redirect_uris` text[] · `buscado_em` nulo (só CIMD) · `cache_ate` nulo (só CIMD: validade do cache pelo `Cache-Control`, até 24 h; acrescentado no 8.2) · `criado_em`.
 
-**`ev_oauth_codigos`** — `codigo_hash` text pk · `cliente_id` → ev_oauth_clientes · `usuario_id` · `organizacao_id` nulo (sem `organizar`) · `escopos` text[] · `code_challenge` text · `redirect_uri` text · `expira_em` (10 min) · `usado_em` nulo.
+**`ev_oauth_codigos`** — `codigo_hash` text pk · `cliente_id` → ev_oauth_clientes · `usuario_id` · `organizacao_id` nulo (sem `organizar`) · `escopos` text[] · `code_challenge` text · `redirect_uri` text · `expira_em` (10 min) · `usado_em` nulo · `credencial_id` nulo → ev_credenciais (o token emitido na troca; código reutilizado revoga esse token, RFC 9700 §4.5; acrescentado no 8.2).
 
 **`ev_credenciais`** — `id` uuid pk · `valor_hash` text unique · `prefixo` text · `usuario_id` · `organizacao_id` nulo (sem `organizar`) · `cliente_id` → ev_oauth_clientes · `escopos` text[] · `criado_em` · `ultimo_uso_em` nulo · `revogada_em` nulo.
 
@@ -340,6 +340,11 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_tg_trilha_imutavel` | trigger em `ev_trilha` | Bloqueia `update` e `delete` (exceto a faxina por idade, com flag de sessão) |
 | `ev_tg_situacao_inscricao` | trigger em `ev_inscricoes` | Bloqueia mudança de `situacao` fora das funções acima (flag `ev.via_funcao`) |
 | `ev_tg_atualizado_em` | trigger | Mantém `atualizado_em` |
+| `ev_fn_cria_codigo_oauth(codigo_hash, cliente, usuario, organizacao, escopos, redirect_uri, code_challenge, validade_s)` | função (8.2) | Grava o código; recusa usuário suspenso ou sem Termos (`usuario_invalido`) e `organizar` sem vínculo ativo (`membro_invalido`) |
+| `ev_fn_troca_codigo_oauth(codigo_hash, cliente, redirect_uri, challenge, token_hash, prefixo)` | função (8.2) | Confere código, cliente, `redirect_uri`, validade e PKCE numa transação e cria a credencial; código já usado revoga a credencial emitida e devolve nulo. Trilha `conector_conectado` |
+| `ev_fn_revoga_credencial(usuario, credencial)` | função (8.2) | Revoga uma conexão do próprio usuário (`nao_encontrado` se não for dele). Trilha `conector_desconectado` |
+| `ev_fn_conta_limite(chave, acao, janela_s, max)` | função (8.2) | Conta numa janela fixa de `ev_limites` e diz se ainda está dentro do limite |
+| `ev_fn_edita_organizacao(usuario, organizacao, nome, slug, email_contato, descricao, origem)` | função (8.2) | Só administrador (`papel_insuficiente`); `slug_em_uso`; trilha `organizacao_editada` com os campos mudados (sem valores), ator `agente` quando a origem é `mcp` |
 
 ### 7.6 Seed e migrations
 Sem seed de dados. Migrations em `supabase/migrations/AAAAMMDDHHMMSS_ev_<assunto>.sql`, só objetos `ev_`. Migration versionada não se edita. No remoto, só pelo `apply_migration`, depois do ok do Alexandre, e com `get_advisors` logo depois. `supabase/schema.sql` gerado do banco local.
@@ -363,16 +368,17 @@ Migrations `ev_` de usuários, organizações, membros, convites, trilha, limite
 - [ ] Login com Google cria `ev_usuarios`; e-mail não verificado é recusado.
 
 ### 8.2 O conector: OAuth com DCR e CIMD, `/mcp`, formulários
-- [ ] Metadados anunciam `client_id_metadata_document_supported: true` e `registration_endpoint`.
-- [ ] Teste: cliente CIMD com documento válido conclui o fluxo; `redirect_uri` fora da lista é recusado; URL que resolve para IP privado é recusada; documento > 16 KB é recusado.
-- [ ] Consentimento com escopos `participar` e `organizar`, escolha e criação de organização.
-- [ ] Token só com `participar`: `tools/list` não contém nenhuma ferramenta do organizador (teste).
-- [ ] `quem_sou_eu` devolve usuário, escopos e organização.
-- [ ] Teste percorre o registro: nenhum `salvar_*` visível ao modelo.
-- [ ] Prévia com token (13.5) funciona num cliente simulado sem MCP Apps.
+Inclui os formulários `conexoes` e `organizacao` (trazidos do 8.3 para testar o registro e a prévia com ferramentas reais).
+- [x] Metadados anunciam `client_id_metadata_document_supported: true` e `registration_endpoint`.
+- [x] Teste: cliente CIMD com documento válido conclui o fluxo; `redirect_uri` fora da lista é recusado; URL que resolve para IP privado é recusada; documento > 16 KB é recusado.
+- [x] Consentimento com escopos `participar` e `organizar`, escolha e criação de organização.
+- [x] Token só com `participar`: `tools/list` não contém nenhuma ferramenta do organizador (teste).
+- [x] `quem_sou_eu` devolve usuário, escopos e organização.
+- [x] Teste percorre o registro: nenhum `salvar_*` visível ao modelo.
+- [x] Prévia com token (13.5) funciona num cliente simulado sem MCP Apps.
 
 ### 8.3 Organização e equipe
-Formulários `organizacao`, `equipe` (convidar, mudar papel, remover), `conexoes`; `/convite/{token}`; `/o/{slug}`.
+Formulário `equipe` (convidar, mudar papel, remover); `/convite/{token}`; `/o/{slug}`. (`organizacao` e `conexoes` foram feitos no 8.2.)
 - [ ] Último administrador não sai nem é rebaixado (pgTAP).
 - [ ] Convite só aceito pelo e-mail convidado; vence em 7 dias.
 - [ ] Membro removido: a próxima chamada com `organizar` dá 403.
