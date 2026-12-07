@@ -346,6 +346,7 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_registra_ui_cliente(credencial, ui)` | função (8.2) | Guarda o que o cliente disse no `initialize` sobre formulários (13.4) |
 | `ev_fn_conta_limite(chave, acao, janela_s, max)` | função (8.2) | Conta numa janela fixa de `ev_limites` e diz se ainda está dentro do limite |
 | `ev_fn_edita_organizacao(usuario, organizacao, nome, slug, email_contato, descricao, origem)` | função (8.2) | Só administrador (`papel_insuficiente`); `slug_em_uso`; trilha `organizacao_editada` com os campos mudados (sem valores), ator `agente` quando a origem é `mcp` |
+| `ev_fn_exige_administrador(usuario, organizacao)` | função (8.3) | Guarda comum das funções de equipe: administrador ativo de organização ativa, senão `papel_insuficiente` |
 | `ev_fn_convida_membro(usuario, organizacao, email, papel, token_hash, validade_s, max_pendentes)` | função (8.3) | Só administrador; `ja_membro` (e-mail de membro ativo); cancela o convite pendente anterior do mesmo e-mail (vale como reenviar); `limite_convites` (20 pendentes). Trilha `membro_convidado` com o papel, sem e-mail |
 | `ev_fn_cancela_convite(usuario, organizacao, convite)` | função (8.3) | Só administrador; `convite_invalido` se não está pendente. Trilha `convite_cancelado` |
 | `ev_fn_aceita_convite(usuario, token_hash)` | função (8.3) | `convite_invalido` (usado, cancelado, inexistente ou de organização excluída), `convite_vencido` (7 dias), `convite_outro_email`, `usuario_invalido`; cria o membro com o papel do convite (quem já é membro só marca o convite). Trilha `membro_entrou`, origem `web`. Devolve o slug |
@@ -387,7 +388,7 @@ Inclui os formulários `conexoes` e `organizacao` (trazidos do 8.3 para testar o
 Formulário `equipe` (convidar, mudar papel, remover, reenviar e cancelar convite; sem prévia), consulta `listar_equipe`, fila de e-mail (`ev_notificacoes`, primeiro e-mail: `convite_membro`); `/convite/{token}`, `/convite/aceito`; `/o/{slug}` (a lista de eventos entra no 8.4). (`organizacao` e `conexoes` foram feitos no 8.2.)
 - [ ] Último administrador não sai nem é rebaixado (pgTAP).
 - [ ] Convite só aceito pelo e-mail convidado; vence em 7 dias.
-- [ ] Membro removido: a próxima chamada com `organizar` dá 403.
+- [ ] Membro removido: a próxima chamada com `organizar` dá 403 (`requireToken`); no `/mcp`, as ferramentas do organizador somem e chamá-las é recusado.
 
 ### 8.4 Eventos e página pública
 Formulários `evento` (com perguntas), `publicar_evento`, `despublicar_evento`; `/e/{slug}`.
@@ -476,6 +477,7 @@ Cada página existe porque **não cabe no chat**. Sem motivo, não existe.
 | `/privacidade`, `/termos` | público | Exigência legal; link fixo citado no consentimento |
 | `/entrar`, `/oauth/autorizar` | usuário | O OAuth exige navegador; login Google e consentimento não acontecem dentro do chat |
 | `/convite/{token}` | convidado | O convite chega por e-mail a quem ainda não conectou; aceitar exige login Google |
+| `/convite/aceito` | convidado | Fim do aceite, fora do chat: explica como conectar o assistente com "Organizar eventos" para a organização nova |
 | `/e/{slug}` | público | Quem não usa agente se inscreve aqui; link compartilhável em redes; SEO |
 | `/confirmar/{token}` | participante sem conta | Prova a posse do e-mail; o clique vem do e-mail |
 | `/i/{token}` | participante | Mostrar o QR na porta sem depender do chat (sinal fraco, agente lento, sem conta); .ics |

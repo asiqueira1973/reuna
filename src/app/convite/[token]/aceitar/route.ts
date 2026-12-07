@@ -26,6 +26,6 @@ export async function POST(req: NextRequest, { params }: RouteContext<"/convite/
     return NextResponse.redirect(new URL(`/convite/aceito?org=${encodeURIComponent(slug)}`, req.url), 303);
   } catch (e) {
     const codigo = errorCode(e);
-    return codigo in ERROS ? volta(codigo) : errorResponse(e);
+    return Object.hasOwn(ERROS, codigo) ? volta(codigo) : errorResponse(e);
   }
 }

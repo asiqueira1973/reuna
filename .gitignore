@@ -13,3 +13,4 @@ supabase/.temp/
 ui/dist/
 src/server/mcp/ui/generated.ts
 supabase/.branches/
+AGENTS.md

@@ -28,20 +28,21 @@ function Indisponivel({ codigo }: { codigo: string }) {
 async function Convite({ params, searchParams }: Props) {
   const { token } = await params;
   const sp = await searchParams;
-  const convite = await getInviteByToken(token);
-  if (convite.situacao !== "valido") return <Indisponivel codigo={convite.situacao === "vencido" ? "convite_vencido" : "convite_invalido"} />;
+  // Guardião primeiro (5.1): sem sessão, nada do convite é lido.
   const usuario = await getCurrentUser();
   if (!usuario) redirect(`/entrar?volta=${encodeURIComponent(`/convite/${token}`)}`);
+  const convite = await getInviteByToken(token);
+  if (convite.situacao !== "valido") return <Indisponivel codigo={convite.situacao === "vencido" ? "convite_vencido" : "convite_invalido"} />;
 
   const c = COPY_CONVITE;
   const outroEmail = usuario.email.toLowerCase() !== convite.email.toLowerCase();
-  const erro = outroEmail ? "convite_outro_email" : typeof sp.erro === "string" && sp.erro in ERROS ? sp.erro : null;
+  const erro = outroEmail ? "convite_outro_email" : typeof sp.erro === "string" && Object.hasOwn(ERROS, sp.erro) ? sp.erro : null;
   return (
     <form className={styles.card} method="post" action={`/convite/${token}/aceitar`}>
       <p className={styles.brand}>{NOME_PRODUTO}</p>
       <h1 className={styles.title}>{c.titulo(convite.organizacao)}</h1>
       <p className={styles.muted}>{c.texto(convite.quemConvidou, convite.papelRotulo)}</p>
-      <p className={styles.muted}>{c.paraEmail(convite.email)}</p>
+      {outroEmail ? null : <p className={styles.muted}>{c.paraEmail(convite.email)}</p>}
       {erro ? (
         <p className={styles.error} role="alert">
           {mensagemDeErro(erro)}

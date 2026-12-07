@@ -4,6 +4,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
+import { requireToken } from "@/server/auth/credential";
 import { db } from "@/server/db/client";
 import { setMailerForTests, type EmailMessage } from "@/server/email/mailer";
 import { deliver, enqueue } from "@/server/email/outbox";
@@ -165,6 +166,8 @@ describe("membros (5; 11.23)", () => {
     const r = await callTool(tOrganizadora, "listar_equipe").catch((e: Error) => e);
     expect(r instanceof Error || (r as ToolResult).isError).toBe(true);
     expect(dados(await callTool(tOrganizadora, "quem_sou_eu"))).toMatchObject({ escopos: ["participar"], organizacao: null });
+    const porta = await requireToken(new Request(`${SITE}/x`, { headers: { authorization: `Bearer ${tOrganizadora}` } }), "organizar");
+    expect(porta instanceof Response && porta.status).toBe(403);
   });
 });
 
