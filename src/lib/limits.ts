@@ -51,3 +51,11 @@ export const PREVIA_SEGUNDOS = 600;
 
 // Organização (formulário organizacao): descrição de até 1.000 caracteres.
 export const ORGANIZACAO_DESCRICAO_MAX = 1000;
+
+// Equipe (8.3): convite vale 7 dias; até 20 convites pendentes por organização.
+export const CONVITE_SEGUNDOS = 7 * 24 * 3600;
+export const CONVITES_PENDENTES_MAX = 20;
+
+// E-mail (fila ev_notificacoes): tempo do Resend e tentativas antes de desistir.
+export const EMAIL_TIMEOUT_MS = 10_000;
+export const NOTIFICACAO_TENTATIVAS = 5;

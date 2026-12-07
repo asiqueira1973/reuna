@@ -35,6 +35,16 @@ CREATE TYPE "public"."ev_papel" AS ENUM (
 ALTER TYPE "public"."ev_papel" OWNER TO "postgres";
 
 
+CREATE TYPE "public"."ev_situacao_notificacao" AS ENUM (
+    'pendente',
+    'enviada',
+    'falhou'
+);
+
+
+ALTER TYPE "public"."ev_situacao_notificacao" OWNER TO "postgres";
+
+
 CREATE TYPE "public"."ev_tipo_cliente" AS ENUM (
     'dcr',
     'cimd'
@@ -42,6 +52,65 @@ CREATE TYPE "public"."ev_tipo_cliente" AS ENUM (
 
 
 ALTER TYPE "public"."ev_tipo_cliente" OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_aceita_convite"("p_usuario" "uuid", "p_token_hash" "text") RETURNS "text"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_c public.ev_convites;
+  v_slug text;
+  v_email extensions.citext;
+begin
+  select c.* into v_c from public.ev_convites c join public.ev_organizacoes o on o.id = c.organizacao_id
+   where c.token_hash = p_token_hash and c.aceito_em is null and c.cancelado_em is null and o.excluida_em is null
+   for update of c;
+  if v_c.id is null then
+    raise exception 'convite_invalido' using errcode = 'P0001';
+  end if;
+  if v_c.expira_em <= pg_catalog.now() then
+    raise exception 'convite_vencido' using errcode = 'P0001';
+  end if;
+  select email into v_email from public.ev_usuarios where id = p_usuario and suspenso_em is null;
+  if v_email is null then
+    raise exception 'usuario_invalido' using errcode = 'P0001';
+  end if;
+  if v_email operator(extensions.<>) v_c.email then
+    raise exception 'convite_outro_email' using errcode = 'P0001';
+  end if;
+  update public.ev_convites set aceito_em = pg_catalog.now() where id = v_c.id;
+  if not exists (select 1 from public.ev_membros
+                  where organizacao_id = v_c.organizacao_id and usuario_id = p_usuario and removido_em is null) then
+    insert into public.ev_membros (organizacao_id, usuario_id, papel) values (v_c.organizacao_id, p_usuario, v_c.papel);
+    perform public.ev_fn_registra_trilha(v_c.organizacao_id, null, null, 'membro_entrou', 'usuario', p_usuario,
+      'web', pg_catalog.jsonb_build_object('convite_id', v_c.id, 'papel', v_c.papel));
+  end if;
+  select slug into v_slug from public.ev_organizacoes where id = v_c.organizacao_id;
+  return v_slug;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_aceita_convite"("p_usuario" "uuid", "p_token_hash" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_cancela_convite"("p_usuario" "uuid", "p_organizacao" "uuid", "p_convite" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform public.ev_fn_exige_administrador(p_usuario, p_organizacao);
+  update public.ev_convites set cancelado_em = pg_catalog.now()
+   where id = p_convite and organizacao_id = p_organizacao and aceito_em is null and cancelado_em is null;
+  if not found then
+    raise exception 'convite_invalido' using errcode = 'P0001';
+  end if;
+  perform public.ev_fn_registra_trilha(p_organizacao, null, null, 'convite_cancelado', 'usuario', p_usuario,
+    'formulario', pg_catalog.jsonb_build_object('convite_id', p_convite));
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_cancela_convite"("p_usuario" "uuid", "p_organizacao" "uuid", "p_convite" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_fn_conta_limite"("p_chave" "text", "p_acao" "text", "p_janela_s" integer, "p_max" integer) RETURNS boolean
@@ -62,6 +131,39 @@ end $$;
 
 
 ALTER FUNCTION "public"."ev_fn_conta_limite"("p_chave" "text", "p_acao" "text", "p_janela_s" integer, "p_max" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_convida_membro"("p_usuario" "uuid", "p_organizacao" "uuid", "p_email" "text", "p_papel" "public"."ev_papel", "p_token_hash" "text", "p_validade_s" integer, "p_max_pendentes" integer) RETURNS "uuid"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare v_id uuid;
+begin
+  perform public.ev_fn_exige_administrador(p_usuario, p_organizacao);
+  if exists (select 1 from public.ev_membros m join public.ev_usuarios u on u.id = m.usuario_id
+              where m.organizacao_id = p_organizacao and m.removido_em is null
+                and u.email operator(extensions.=) p_email::extensions.citext) then
+    raise exception 'ja_membro' using errcode = 'P0001';
+  end if;
+  update public.ev_convites set cancelado_em = pg_catalog.now()
+   where organizacao_id = p_organizacao and email operator(extensions.=) p_email::extensions.citext
+     and aceito_em is null and cancelado_em is null;
+  if (select count(*) from public.ev_convites
+       where organizacao_id = p_organizacao and aceito_em is null and cancelado_em is null
+         and expira_em > pg_catalog.now()) >= p_max_pendentes then
+    raise exception 'limite_convites' using errcode = 'P0001';
+  end if;
+  insert into public.ev_convites (organizacao_id, email, papel, token_hash, convidado_por, expira_em)
+  values (p_organizacao, p_email, p_papel, p_token_hash, p_usuario,
+          pg_catalog.now() + pg_catalog.make_interval(secs => p_validade_s))
+  returning id into v_id;
+  perform public.ev_fn_registra_trilha(p_organizacao, null, null, 'membro_convidado', 'usuario', p_usuario,
+    'formulario', pg_catalog.jsonb_build_object('convite_id', v_id, 'papel', p_papel));
+  return v_id;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_convida_membro"("p_usuario" "uuid", "p_organizacao" "uuid", "p_email" "text", "p_papel" "public"."ev_papel", "p_token_hash" "text", "p_validade_s" integer, "p_max_pendentes" integer) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_fn_cria_codigo_oauth"("p_codigo_hash" "text", "p_cliente" "uuid", "p_usuario" "uuid", "p_organizacao" "uuid", "p_escopos" "text"[], "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) RETURNS "void"
@@ -196,6 +298,47 @@ end $$;
 ALTER FUNCTION "public"."ev_fn_entra_usuario"("p_google_sub" "text", "p_email" "text", "p_nome" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ev_fn_exige_administrador"("p_usuario" "uuid", "p_organizacao" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  if not exists (
+       select 1 from public.ev_membros m join public.ev_organizacoes o on o.id = m.organizacao_id
+        where m.organizacao_id = p_organizacao and m.usuario_id = p_usuario and m.papel = 'administrador'
+          and m.removido_em is null and o.excluida_em is null) then
+    raise exception 'papel_insuficiente' using errcode = 'P0001';
+  end if;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_exige_administrador"("p_usuario" "uuid", "p_organizacao" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare v_antes public.ev_papel;
+begin
+  perform public.ev_fn_exige_administrador(p_usuario, p_organizacao);
+  select papel into v_antes from public.ev_membros
+   where id = p_membro and organizacao_id = p_organizacao and removido_em is null for update;
+  if v_antes is null then
+    raise exception 'membro_invalido' using errcode = 'P0001';
+  end if;
+  if v_antes = p_papel then
+    return;
+  end if;
+  update public.ev_membros set papel = p_papel where id = p_membro;
+  perform public.ev_fn_registra_trilha(p_organizacao, null, null, 'papel_mudado', 'usuario', p_usuario,
+    'formulario', pg_catalog.jsonb_build_object('membro_id', p_membro, 'de', v_antes, 'para', p_papel));
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb" DEFAULT '{}'::"jsonb") RETURNS bigint
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -230,6 +373,25 @@ $$;
 
 
 ALTER FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid", "p_ui" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_remove_membro"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform public.ev_fn_exige_administrador(p_usuario, p_organizacao);
+  update public.ev_membros set removido_em = pg_catalog.now()
+   where id = p_membro and organizacao_id = p_organizacao and removido_em is null;
+  if not found then
+    raise exception 'membro_invalido' using errcode = 'P0001';
+  end if;
+  perform public.ev_fn_registra_trilha(p_organizacao, null, null, 'membro_removido', 'usuario', p_usuario,
+    'formulario', pg_catalog.jsonb_build_object('membro_id', p_membro));
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_remove_membro"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_fn_revoga_credencial"("p_usuario" "uuid", "p_credencial" "uuid") RETURNS "void"
@@ -421,6 +583,30 @@ CREATE TABLE IF NOT EXISTS "public"."ev_membros" (
 ALTER TABLE "public"."ev_membros" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."ev_notificacoes" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "tipo" "text" NOT NULL,
+    "email" "extensions"."citext" NOT NULL,
+    "inscricao_id" "uuid",
+    "organizacao_id" "uuid",
+    "assunto" "text" NOT NULL,
+    "corpo_html" "text",
+    "corpo_texto" "text",
+    "anexo_ics" "text",
+    "remetente_nome" "text",
+    "reply_to" "extensions"."citext",
+    "chave_idempotencia" "text" NOT NULL,
+    "situacao" "public"."ev_situacao_notificacao" DEFAULT 'pendente'::"public"."ev_situacao_notificacao" NOT NULL,
+    "tentativas" smallint DEFAULT 0 NOT NULL,
+    "enviada_em" timestamp with time zone,
+    "erro" "text",
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."ev_notificacoes" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."ev_oauth_clientes" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "client_id" "text" NOT NULL,
@@ -553,6 +739,16 @@ ALTER TABLE ONLY "public"."ev_membros"
 
 
 
+ALTER TABLE ONLY "public"."ev_notificacoes"
+    ADD CONSTRAINT "ev_notificacoes_chave_idempotencia_key" UNIQUE ("chave_idempotencia");
+
+
+
+ALTER TABLE ONLY "public"."ev_notificacoes"
+    ADD CONSTRAINT "ev_notificacoes_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."ev_oauth_clientes"
     ADD CONSTRAINT "ev_oauth_clientes_client_id_key" UNIQUE ("client_id");
 
@@ -606,6 +802,10 @@ CREATE INDEX "ev_convites_organizacao" ON "public"."ev_convites" USING "btree" (
 
 
 
+CREATE UNIQUE INDEX "ev_convites_pendente" ON "public"."ev_convites" USING "btree" ("organizacao_id", "email") WHERE (("aceito_em" IS NULL) AND ("cancelado_em" IS NULL));
+
+
+
 CREATE INDEX "ev_credenciais_cliente" ON "public"."ev_credenciais" USING "btree" ("cliente_id");
 
 
@@ -623,6 +823,14 @@ CREATE UNIQUE INDEX "ev_membros_ativo" ON "public"."ev_membros" USING "btree" ("
 
 
 CREATE INDEX "ev_membros_usuario" ON "public"."ev_membros" USING "btree" ("usuario_id") WHERE ("removido_em" IS NULL);
+
+
+
+CREATE INDEX "ev_notificacoes_a_enviar" ON "public"."ev_notificacoes" USING "btree" ("criado_em") WHERE ("situacao" <> 'enviada'::"public"."ev_situacao_notificacao");
+
+
+
+CREATE INDEX "ev_notificacoes_organizacao" ON "public"."ev_notificacoes" USING "btree" ("organizacao_id");
 
 
 
@@ -705,6 +913,11 @@ ALTER TABLE ONLY "public"."ev_membros"
 
 
 
+ALTER TABLE ONLY "public"."ev_notificacoes"
+    ADD CONSTRAINT "ev_notificacoes_organizacao_id_fkey" FOREIGN KEY ("organizacao_id") REFERENCES "public"."ev_organizacoes"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."ev_oauth_codigos"
     ADD CONSTRAINT "ev_oauth_codigos_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."ev_oauth_clientes"("id") ON DELETE CASCADE;
 
@@ -742,6 +955,9 @@ ALTER TABLE "public"."ev_limites" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."ev_membros" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."ev_notificacoes" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."ev_oauth_clientes" ENABLE ROW LEVEL SECURITY;
 
 
@@ -764,8 +980,23 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."ev_fn_aceita_convite"("p_usuario" "uuid", "p_token_hash" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_aceita_convite"("p_usuario" "uuid", "p_token_hash" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_cancela_convite"("p_usuario" "uuid", "p_organizacao" "uuid", "p_convite" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_cancela_convite"("p_usuario" "uuid", "p_organizacao" "uuid", "p_convite" "uuid") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."ev_fn_conta_limite"("p_chave" "text", "p_acao" "text", "p_janela_s" integer, "p_max" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_conta_limite"("p_chave" "text", "p_acao" "text", "p_janela_s" integer, "p_max" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_convida_membro"("p_usuario" "uuid", "p_organizacao" "uuid", "p_email" "text", "p_papel" "public"."ev_papel", "p_token_hash" "text", "p_validade_s" integer, "p_max_pendentes" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_convida_membro"("p_usuario" "uuid", "p_organizacao" "uuid", "p_email" "text", "p_papel" "public"."ev_papel", "p_token_hash" "text", "p_validade_s" integer, "p_max_pendentes" integer) TO "service_role";
 
 
 
@@ -789,6 +1020,16 @@ GRANT ALL ON FUNCTION "public"."ev_fn_entra_usuario"("p_google_sub" "text", "p_e
 
 
 
+REVOKE ALL ON FUNCTION "public"."ev_fn_exige_administrador"("p_usuario" "uuid", "p_organizacao" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_exige_administrador"("p_usuario" "uuid", "p_organizacao" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb") TO "service_role";
 
@@ -796,6 +1037,11 @@ GRANT ALL ON FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "
 
 REVOKE ALL ON FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid", "p_ui" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid", "p_ui" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_remove_membro"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_remove_membro"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid") TO "service_role";
 
 
 
@@ -837,6 +1083,10 @@ GRANT ALL ON TABLE "public"."ev_limites" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."ev_membros" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."ev_notificacoes" TO "service_role";
 
 
 

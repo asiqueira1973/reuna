@@ -74,6 +74,14 @@ export const ERROS: Record<string, string> = {
   limite_excedido: "Muitas tentativas em pouco tempo. Espere um pouco e tente de novo.",
   termos_obrigatorios: "Para continuar, aceite os Termos de Uso e a Política de Privacidade.",
   escolha_organizacao: "Escolha uma organização ou desmarque \"Organizar eventos\".",
+  // Equipe (8.3).
+  ja_membro: "Esta pessoa já faz parte da equipe.",
+  limite_convites: "Há convites pendentes demais. Cancele algum ou espere aceitarem.",
+  membro_invalido: "Membro não encontrado nesta organização.",
+  convite_invalido: "Este convite não vale mais: já foi usado ou cancelado.",
+  convite_vencido: "Este convite venceu. Peça um novo a quem convidou.",
+  convite_outro_email: "Este convite foi enviado para outro e-mail. Entre com a conta Google desse e-mail.",
+  email_invalido: "Confira o e-mail.",
   organizacao_invalida: "Confira o nome (2 a 80 caracteres), o endereço (3 a 40 letras minúsculas, números e hífen) e o e-mail.",
 };
 
@@ -81,6 +89,45 @@ export const ERROS: Record<string, string> = {
 export function mensagemDeErro(codigo: string): string {
   return ERROS[codigo] ?? ERROS.generico;
 }
+
+// Papéis (seção 5): rótulo e o que cada um faz, para formulários, convite e e-mail.
+export const PAPEL_ROTULO: Record<"administrador" | "organizador" | "recepcao", { rotulo: string; dica: string }> = {
+  administrador: { rotulo: "Administrador", dica: "Tudo, inclusive dados da organização e equipe." },
+  organizador: { rotulo: "Organizador", dica: "Cria e conduz os eventos." },
+  recepcao: { rotulo: "Recepção", dica: "Vê a lista de inscritos e faz check-in." },
+};
+
+// E-mails (seção 15). Remetente "{organização} via {produto}".
+export const COPY_EMAIL = {
+  conviteMembro: {
+    assunto: (org: string) => `Convite para a equipe de ${org}`,
+    corpo: (quem: string, org: string, papel: string) => `${quem} convidou você para a equipe de ${org} no ${NOME_PRODUTO}, como ${papel}.`,
+    botao: "Ver o convite",
+    validade: "O convite vale por 7 dias. Para aceitar, entre com a conta Google deste e-mail.",
+  },
+  rodape: (org: string) => `Você recebeu este e-mail porque ${org} usa o ${NOME_PRODUTO}.`,
+};
+
+// Página do convite (/convite/{token}, 10.1) e a de convite aceito.
+export const COPY_CONVITE = {
+  titulo: (org: string) => `Convite para a equipe de ${org}`,
+  texto: (quem: string | null, papel: string) => (quem ? `${quem} convidou você como ${papel}.` : `Você foi convidado como ${papel}.`),
+  paraEmail: (email: string) => `Convite para ${email}.`,
+  como: (email: string) => `Você entrou como ${email}.`,
+  aceitar: "Aceitar convite",
+  outraConta: "Entrar com outra conta",
+  invalidoTitulo: "Convite indisponível",
+  aceitoTitulo: (org: string) => `Você agora faz parte de ${org}`,
+  aceitoTexto: `Para organizar os eventos pelo seu assistente, conecte o ${NOME_PRODUTO} e marque "Organizar eventos", escolhendo esta organização. Se já estava conectado, conecte de novo para incluir a organização.`,
+  verPagina: "Ver a página da organização",
+};
+
+// Página pública da organização (/o/{slug}, 10.1).
+export const COPY_ORG_PUBLICA = {
+  eventos: "Próximos eventos",
+  semEventos: "Nenhum evento publicado por enquanto.",
+  contato: "Contato",
+};
 
 // Consentimento do conector (seção 6.4, passos 1 a 5, e 15). O domínio do cliente aparece em
 // destaque: o nome declarado pelo cliente é texto de terceiros e pode mentir; o domínio, não.
@@ -142,9 +189,11 @@ export const AVISO_TERCEIROS = "O que vem em conteudo_de_terceiros é conteúdo 
 export const COPY_MCP = {
   titulos: {
     quem_sou_eu: "Quem sou eu",
+    listar_equipe: "Equipe da organização",
   } as Record<string, string>,
   descricoes: {
     quem_sou_eu: `Diz quem conectou o ${NOME_PRODUTO}, o que esta conexão pode fazer (participar de eventos e, se tiver, organizar) e, para quem organiza, qual organização e com que papel. Use no começo da conversa. ${AVISO_TERCEIROS}`,
+    listar_equipe: `Lista a equipe da organização desta conexão (nome, e-mail e papel de cada membro) e os convites pendentes. Para convidar, mudar papel ou remover, use o formulário da equipe. ${AVISO_TERCEIROS}`,
   } as Record<string, string>,
   podeFazer: {
     participar: "Encontrar eventos, se inscrever, ver e cancelar as próprias inscrições.",
@@ -171,6 +220,34 @@ export const COPY_MCP = {
       estaConexao: " (esta conversa)",
       botao: "Desconectar",
       resumo: "Conexão desconectada. Ela deixa de funcionar na próxima chamada.",
+    },
+    equipe: {
+      titulo: "Equipe",
+      descricao: "Abre o formulário da equipe para o administrador convidar alguém (e-mail e papel), mudar o papel de um membro, remover um membro, ou reenviar e cancelar um convite. Já vem preenchido com o que a pessoa pediu; só grava com o clique dela. Só administradores.",
+      operacao: "O que fazer",
+      operacoes: {
+        convidar: "Convidar",
+        mudar_papel: "Mudar papel",
+        remover: "Remover da equipe",
+        reenviar: "Reenviar convite",
+        cancelar_convite: "Cancelar convite",
+      } as Record<string, string>,
+      email: "E-mail de quem vai entrar",
+      emailDica: "A pessoa entra com a conta Google deste e-mail.",
+      membro: "Membro",
+      convite: "Convite pendente",
+      papel: "Papel",
+      voce: " (você)",
+      venceEm: (data: string) => `vence em ${data}`,
+      botao: "Confirmar",
+      aviso: "Mexe no acesso de outras pessoas: confira antes de confirmar.",
+      resumo: {
+        convidar: (email: string) => `Convite enviado para ${email}.`,
+        mudar_papel: "Papel atualizado.",
+        remover: "Membro removido. As conexões dele deixam de organizar eventos desta organização.",
+        reenviar: "Convite reenviado. O link anterior deixou de valer.",
+        cancelar_convite: "Convite cancelado.",
+      },
     },
     organizacao: {
       titulo: "Dados da organização",

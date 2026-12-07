@@ -15,7 +15,7 @@ import { ipKey } from "@/server/abuse";
 import { getCurrentUser } from "@/server/auth/require-usuario";
 import { AUTHORIZE_PARAMS, checkAuthorizeParams, clientDomain, redirectHost } from "@/server/oauth/authorize";
 import { listOrganizationsForUser } from "@/server/org/organizations";
-import styles from "./autorizar.module.css";
+import styles from "@/app/cartao.module.css";
 
 // OAuth fora da busca (seção 17).
 export const metadata: Metadata = { robots: { index: false, follow: false } };
