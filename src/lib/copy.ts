@@ -31,3 +31,41 @@ export const COPY_INICIO = {
   subtitulo: "Crie o evento, receba inscrições, mande avisos e faça o check-in conversando com o Claude, o ChatGPT ou o Grok.",
   emConstrucao: "Em construção.",
 };
+
+// Entrar com Google (seção 6.1). Os códigos de erro chegam pela URL (/entrar?erro=...).
+export const COPY_LOGIN = {
+  botao: "Entrar com Google",
+  entrouComo: (nome: string, email: string) => `Você entrou como ${nome} (${email}).`,
+  sair: "Sair",
+  erros: {
+    falha: "Não foi possível entrar. Tente de novo.",
+    sem_acesso: "Esta conta não tem acesso a esta instância.",
+    suspenso: "Esta conta está suspensa.",
+    email_em_uso: "Este e-mail já pertence a outra conta. Entre com a conta Google de antes ou fale com quem hospeda esta instância.",
+  },
+};
+export type LoginErrorCode = keyof typeof COPY_LOGIN.erros;
+
+// Diz se um valor da URL é um código de erro de login conhecido.
+export function isLoginErrorCode(v: unknown): v is LoginErrorCode {
+  return typeof v === "string" && v in COPY_LOGIN.erros;
+}
+
+// Mensagens dos códigos de erro das rotas e do banco (seção 13.1: {codigo, mensagem}).
+export const ERROS: Record<string, string> = {
+  generico: "Algo deu errado. Tente de novo em instantes.",
+  nao_autenticado: "Entre com Google para continuar.",
+  origem_invalida: "Pedido recusado: ele não veio deste site.",
+  sem_permissao: "Você não tem permissão para isso.",
+  nao_encontrado: "Não encontrado.",
+  usuario_invalido: "Esta conta não pode fazer isso.",
+  limite_organizacoes: "Você já criou o máximo de organizações permitido nesta instância.",
+  slug_em_uso: "Este endereço já está em uso. Escolha outro.",
+  email_em_uso: COPY_LOGIN.erros.email_em_uso,
+  ultimo_administrador: "A organização precisa de ao menos um administrador.",
+};
+
+// Mensagem de um código de erro, com o genérico como reserva.
+export function mensagemDeErro(codigo: string): string {
+  return ERROS[codigo] ?? ERROS.generico;
+}

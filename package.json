@@ -17,7 +17,9 @@
     "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run audit",
     "build:ui": "tsx scripts/build-ui.mts",
     "predev": "npm run build:ui",
-    "prebuild": "npm run build:ui"
+    "prebuild": "npm run build:ui",
+    "db:types": "node scripts/gen-db-types.mjs",
+    "db:schema": "node scripts/gen-schema.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "2.0.4",

@@ -16,7 +16,7 @@ Fonte única de verdade do Eventos: um app de eventos gratuitos, parecido com o 
 
 Referências por número ("regra 11.4", "seção 7.3"); a numeração é estável.
 
-**Projeto de referência (técnico e visual, não de produto):** o **Vaga Aberta** (`asiqueira1973/contrata`, cópia de leitura em `referencia/vaga-aberta/`). O agente lê o código de lá antes de reinventar: login Google, sessão em cookie, OAuth 2.1 do MCP, `/mcp` stateless, formulários MCP Apps genéricos em `ui/formulario/`, prévia com token para clientes sem formulário, fila de e-mail, trilha imutável, faxina diária, guardrails e `npm run verify`. **Nenhuma regra de recrutamento se aplica aqui** (devolutiva, banco de talentos, avaliação, decisões sobre candidatos, API v1, webhooks).
+**Projeto de referência (técnico e visual, não de produto):** o **Vaga Aberta** (`asiqueira1973/contrata`, público; a cópia de leitura em `referencia/` saiu no 8.0). O agente lê o código de lá antes de reinventar: login Google, sessão em cookie, OAuth 2.1 do MCP, `/mcp` stateless, formulários MCP Apps genéricos em `ui/formulario/`, prévia com token para clientes sem formulário, fila de e-mail, trilha imutável, faxina diária, guardrails e `npm run verify`. **Nenhuma regra de recrutamento se aplica aqui** (devolutiva, banco de talentos, avaliação, decisões sobre candidatos, API v1, webhooks).
 
 Ambiente de construção: tudo na nuvem (Claude Code na web), conforme `docs/ambiente-nuvem.md`.
 
@@ -116,8 +116,8 @@ O momento da porta define a arquitetura do check-in (seção 10.1, `/checkin`) e
 | Repositório | `asiqueira1973/reuna`, **código aberto, licença MIT** (decisão de 06/12/2026). Criado no fim do 8.0 só com o histórico limpo; `asiqueira1973/eventos` fica privado como arquivo, porque o PR #1 de lá guarda commits com a cópia do Vaga Aberta | Mesmo padrão do Vaga Aberta | Privado até a v1: descartado pelo Alexandre |
 
 **Premissas a validar no épico 8.1 (e registrar o resultado):**
-- (a) Nenhum objeto `ev_*` existe no Producao 01 (conferido em 06/12/2026 nas tabelas; conferir funções, enums e sequências no 8.1), e `pgcrypto`, `citext` e `unaccent` estão instaladas.
-- (b) O plano do Producao 01 **não é o gratuito** (Alexandre, 06/12/2026). No 8.1, ler o limite do plano e pôr em `ALERTA_BANCO_LIMITE_MB`; o banco inteiro tinha 402 MB em 06/12/2026.
+- (a) Nenhum objeto `ev_*` existe no Producao 01 (conferido em 06/12/2026 nas tabelas; conferir funções, enums e sequências no 8.1), e `pgcrypto`, `citext` e `unaccent` estão instaladas. **Conferido no 8.1 (06/12/2026, só leitura):** 0 relações, 0 funções e 0 tipos `ev_`; as três extensões estão no schema `extensions`.
+- (b) O plano do Producao 01 **não é o gratuito** (Alexandre, 06/12/2026). No 8.1, ler o limite do plano e pôr em `ALERTA_BANCO_LIMITE_MB`; o banco inteiro tinha 402 MB em 06/12/2026. **Conferido no 8.1:** organização "Dab Lab" no plano Pro, que inclui 8 GB de disco por projeto; `ALERTA_BANCO_LIMITE_MB=8192`; o banco tem 402 MB (5%).
 - (c) MCP Apps renderiza o SVG do QR dentro do iframe no Claude e no ChatGPT (web e celular).
 - (d) `BarcodeDetector` existe no Chrome Android; no Safari iOS, `jsQR` lê um QR de 33×33 em < 300 ms num iPhone de 2022.
 
@@ -310,7 +310,7 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 
 **`ev_credenciais`** — `id` uuid pk · `valor_hash` text unique · `prefixo` text · `usuario_id` · `organizacao_id` nulo (sem `organizar`) · `cliente_id` → ev_oauth_clientes · `escopos` text[] · `criado_em` · `ultimo_uso_em` nulo · `revogada_em` nulo.
 
-**`ev_trilha`** — `id` bigint identity pk · `organizacao_id` nulo (ação só de participante) · `evento_id` nulo · `inscricao_id` nulo · `tipo` text · `ator_tipo` text (`usuario`, `agente`, `participante_link`, `sistema`) · `ator_usuario_id` nulo (sistema ou link) · `origem` text (`mcp`, `formulario`, `pagina`, `checkin_web`, `cron`) · `dados` jsonb (**sem nome, e-mail nem respostas**) · `criado_em`. Índices: (`evento_id`, `criado_em`), (`inscricao_id`).
+**`ev_trilha`** — `id` bigint identity pk · `organizacao_id` nulo (ação só de participante) · `evento_id` nulo · `inscricao_id` nulo · `tipo` text · `ator_tipo` text (`usuario`, `agente`, `participante_link`, `sistema`) · `ator_usuario_id` nulo (sistema ou link) · `origem` text (`mcp`, `formulario`, `pagina`, `checkin_web`, `cron`, `web` — páginas de entrada, como a criação de organização no consentimento; acrescentado no 8.1) · `dados` jsonb (**sem nome, e-mail nem respostas**) · `criado_em`. Índices: (`evento_id`, `criado_em`), (`inscricao_id`).
 
 **`ev_limites`** (anti-abuso) — `chave` text (`ip:{hmac}`, `usuario:{id}`, `email:{hmac}`) · `acao` text · `janela_inicio` timestamptz · `contagem` int. PK (`chave`, `acao`, `janela_inicio`). Apagada após 2 dias.
 
