@@ -348,6 +348,11 @@ isOneToOne: false
 "ev_fn_cancela_convite":
 { Args: { "p_convite": string,"p_organizacao": string,"p_usuario": string }; Returns: undefined
                            },
+"ev_fn_cancelar_inscricao":
+{ Args: { "p_inscricao": string,"p_por": string,"p_trilha_origem": string,"p_usuario": string }; Returns: {
+              "inscricao_id": string,"token": string
+            }[]
+                           },
 "ev_fn_conta_limite":
 { Args: { "p_acao": string,"p_chave": string,"p_janela_s": number,"p_max": number }; Returns: boolean
                            },
@@ -375,11 +380,34 @@ isOneToOne: false
 "ev_fn_exige_organizador":
 { Args: { "p_organizacao": string,"p_usuario": string }; Returns: undefined
                            },
+"ev_fn_expirar_pendentes":
+{ Args: { "p_evento": string }; Returns: {
+              "inscricao_id": string,"token": string
+            }[]
+                           },
+"ev_fn_inscrever":
+{ Args: { "p_email": string,"p_email_token_hash": string,"p_evento": string,"p_nome": string,"p_origem": string,"p_respostas": Json,"p_trilha_origem": string,"p_usuario": string }; Returns: {
+              "inscricao_id": string,"nova": boolean,"posicao": number,"situacao": string,"token": string
+            }[]
+                           },
 "ev_fn_muda_papel":
 { Args: { "p_membro": string,"p_organizacao": string,"p_papel": Database["public"]['Enums']["ev_papel"],"p_usuario": string }; Returns: undefined
                            },
+"ev_fn_novo_token":
+{ Args: Record<PropertyKey, never>; Returns: Record<string, unknown>
+                           },
 "ev_fn_ocupadas":
 { Args: { "p_evento": string }; Returns: number
+                           },
+"ev_fn_preenche_vagas":
+{ Args: { "p_evento": string,"p_organizacao": string,"p_trilha_origem": string,"p_usuario": string }; Returns: {
+              "inscricao_id": string,"token": string
+            }[]
+                           },
+"ev_fn_promove_espera":
+{ Args: { "p_evento": string,"p_trilha_origem": string }; Returns: {
+              "inscricao_id": string,"token": string
+            }[]
                            },
 "ev_fn_publica_evento":
 { Args: { "p_evento": string,"p_organizacao": string,"p_origem": string,"p_usuario": string }; Returns: undefined
@@ -409,6 +437,9 @@ isOneToOne: false
                            },
 "ev_fn_troca_codigo_oauth":
 { Args: { "p_challenge_do_verifier": string,"p_cliente": string,"p_codigo_hash": string,"p_redirect_uri": string,"p_token_hash": string,"p_token_prefixo": string }; Returns: string
+                           },
+"ev_fn_vincula_inscricoes":
+{ Args: { "p_usuario": string }; Returns: number
                            }
           }
           Enums: {
