@@ -3,7 +3,7 @@
 Leia `docs/briefing.md` antes de qualquer coisa. Quando existir, `spec.md` passa a ser a fonte única de verdade.
 
 ## Etapa atual
-Spec v0.2 aprovada. Implementação por épicos (seção 8), um plano em `plans/` por épico, `verifier` ao fim de cada um. 8.0 feito; 8.1 (banco, login e organização) pronto no local, migration ainda não aplicada no Producao 01.
+Spec v0.2 aprovada. Implementação por épicos (seção 8), um plano em `plans/` por épico, `verifier` ao fim de cada um. 8.0 e 8.1 feitos (migration `ev_fundacao` aplicada no Producao 01 em 07/12/2026). Em andamento: 8.2 (conector MCP e OAuth).
 
 ## Comandos
 - Início de sessão na nuvem: `./scripts/sessao-nuvem.sh` (saudável: `sessao-nuvem: pronto em 4 s.`).
