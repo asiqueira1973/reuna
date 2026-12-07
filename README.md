@@ -2,7 +2,7 @@
 
 Eventos gratuitos operados pelo agente de IA de cada pessoa, via MCP. Quem organiza cria, publica e faz check-in pelo chat; quem participa se inscreve pelo chat ou pela página do evento. Domínio: `reuna.app.br`.
 
-A fonte única de verdade é o [spec.md](spec.md). Estado: épico 8.0 (guardrails e esqueleto) — ainda não há funcionalidade de produto.
+A fonte única de verdade é o [spec.md](spec.md). Estado: épico 8.1 (banco, login com Google e organização) no banco local.
 
 ## Rodar na nuvem (Claude Code)
 Ambiente "eventos" (Docker, Supabase CLI e pg_prove já instalados pelo setup). No início da sessão:

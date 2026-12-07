@@ -1,0 +1,50 @@
+// Utilidades das rotas HTTP — seção 13.1: erros {codigo, mensagem} em português, sem dado
+// pessoal; escrita pela web só com Origin = NEXT_PUBLIC_SITE_URL (20.3).
+import "server-only";
+import type { NextRequest } from "next/server";
+import { ERROS, mensagemDeErro } from "@/lib/copy";
+import { errorCode } from "./error-code";
+
+// Erro de regra do domínio, com o código da copy e o status HTTP.
+export class DomainError extends Error {
+  constructor(public codigo: string, public status = 422) {
+    super(codigo);
+  }
+}
+
+// Status HTTP de cada código de regra que o banco levanta (P0001) ou o domínio lança.
+const STATUS: Record<string, number> = {
+  nao_autenticado: 401,
+  origem_invalida: 403,
+  sem_permissao: 403,
+  nao_encontrado: 404,
+  usuario_invalido: 403,
+  limite_organizacoes: 409,
+  slug_em_uso: 409,
+  email_em_uso: 409,
+  ultimo_administrador: 409,
+};
+
+// Resposta de erro padrão. Recebe: código e status (opcional). Devolve: Response JSON.
+export function jsonError(codigo: string, status?: number, extra?: Record<string, unknown>): Response {
+  return Response.json({ codigo, mensagem: mensagemDeErro(codigo), ...extra }, { status: status ?? STATUS[codigo] ?? 422 });
+}
+
+// Converte qualquer erro em resposta. Código de regra conhecido (DomainError ou P0001 do banco
+// com mensagem na copy) vira 4xx com a copy; o resto é 500, com só o código no log (nunca a
+// mensagem livre, que pode trazer dado pessoal, seção 20).
+export function errorResponse(e: unknown): Response {
+  if (e instanceof DomainError) return jsonError(e.codigo, e.status);
+  const codigo = errorCode(e);
+  if (codigo in ERROS) return jsonError(codigo);
+  console.error("rota_falhou", codigo);
+  return jsonError("generico", 500);
+}
+
+// Seção 20.3 (CSRF): escrita só com Origin igual ao site.
+export function originAllowed(req: NextRequest): boolean {
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return true;
+  const origin = req.headers.get("origin");
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  return !!origin && !!site && origin === new URL(site).origin;
+}

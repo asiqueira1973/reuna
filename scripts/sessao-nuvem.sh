@@ -21,7 +21,14 @@ fi
 
 # Supabase local pelo ghcr.io: o Docker Hub e o ECR limitam downloads anônimos.
 export SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io
-supabase status >/dev/null 2>&1 || supabase start
+# Logo depois de o Docker subir, o banco pode ainda não estar pronto: tenta até 3 vezes.
+for tentativa in 1 2 3; do
+  supabase status >/dev/null 2>&1 && break
+  supabase start || { [ "$tentativa" -lt 3 ] && sleep 10; }
+done
+supabase status >/dev/null 2>&1 || { echo "sessao-nuvem: o Supabase local não subiu." >&2; exit 1; }
+# Banco que já existia não recebe sozinho as migrations novas: aplica as pendentes.
+supabase migration up >/dev/null
 
 # .env.local de teste: nunca segredo real (CLAUDE.md). Só cria se não existir.
 if [ ! -f .env.local ]; then
