@@ -25,6 +25,35 @@ COMMENT ON SCHEMA "public" IS 'standard public schema';
 
 
 
+CREATE TYPE "public"."ev_cancelada_por" AS ENUM (
+    'participante',
+    'organizacao',
+    'evento_cancelado'
+);
+
+
+ALTER TYPE "public"."ev_cancelada_por" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."ev_formato" AS ENUM (
+    'presencial',
+    'online'
+);
+
+
+ALTER TYPE "public"."ev_formato" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."ev_origem_inscricao" AS ENUM (
+    'agente',
+    'pagina',
+    'equipe'
+);
+
+
+ALTER TYPE "public"."ev_origem_inscricao" OWNER TO "postgres";
+
+
 CREATE TYPE "public"."ev_papel" AS ENUM (
     'administrador',
     'organizador',
@@ -33,6 +62,29 @@ CREATE TYPE "public"."ev_papel" AS ENUM (
 
 
 ALTER TYPE "public"."ev_papel" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."ev_situacao_evento" AS ENUM (
+    'rascunho',
+    'publicado',
+    'cancelado',
+    'encerrado'
+);
+
+
+ALTER TYPE "public"."ev_situacao_evento" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."ev_situacao_inscricao" AS ENUM (
+    'pendente_email',
+    'confirmada',
+    'lista_espera',
+    'cancelada',
+    'expirada'
+);
+
+
+ALTER TYPE "public"."ev_situacao_inscricao" OWNER TO "postgres";
 
 
 CREATE TYPE "public"."ev_situacao_notificacao" AS ENUM (
@@ -52,6 +104,25 @@ CREATE TYPE "public"."ev_tipo_cliente" AS ENUM (
 
 
 ALTER TYPE "public"."ev_tipo_cliente" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."ev_tipo_pergunta" AS ENUM (
+    'texto_curto',
+    'escolha_unica',
+    'sim_nao'
+);
+
+
+ALTER TYPE "public"."ev_tipo_pergunta" OWNER TO "postgres";
+
+
+CREATE TYPE "public"."ev_visibilidade" AS ENUM (
+    'publico',
+    'nao_listado'
+);
+
+
+ALTER TYPE "public"."ev_visibilidade" OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_fn_aceita_convite"("p_usuario" "uuid", "p_token_hash" "text") RETURNS "text"
@@ -229,6 +300,33 @@ end $$;
 ALTER FUNCTION "public"."ev_fn_cria_organizacao"("p_usuario" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_limite" integer) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ev_fn_despublica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare v_e public.ev_eventos;
+begin
+  perform public.ev_fn_exige_organizador(p_usuario, p_organizacao);
+  select * into v_e from public.ev_eventos where id = p_evento and organizacao_id = p_organizacao for update;
+  if v_e.id is null then
+    raise exception 'nao_encontrado' using errcode = 'P0001';
+  end if;
+  if v_e.situacao <> 'publicado' then
+    raise exception 'evento_nao_publicado' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.ev_inscricoes where evento_id = p_evento
+              and situacao in ('pendente_email', 'confirmada', 'lista_espera')) then
+    raise exception 'evento_com_inscricoes' using errcode = 'P0001';
+  end if;
+  update public.ev_eventos set situacao = 'rascunho' where id = p_evento;
+  perform public.ev_fn_registra_trilha(p_organizacao, p_evento, null, 'evento_despublicado',
+    case when p_origem = 'mcp' then 'agente' else 'usuario' end, p_usuario, p_origem, '{}'::jsonb);
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_despublica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_fn_edita_organizacao"("p_usuario" "uuid", "p_organizacao" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_descricao" "text", "p_origem" "text") RETURNS "void"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -315,6 +413,23 @@ end $$;
 ALTER FUNCTION "public"."ev_fn_exige_administrador"("p_usuario" "uuid", "p_organizacao" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ev_fn_exige_organizador"("p_usuario" "uuid", "p_organizacao" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  if not exists (
+       select 1 from public.ev_membros m join public.ev_organizacoes o on o.id = m.organizacao_id
+        where m.organizacao_id = p_organizacao and m.usuario_id = p_usuario
+          and m.papel in ('administrador', 'organizador') and m.removido_em is null and o.excluida_em is null) then
+    raise exception 'papel_insuficiente' using errcode = 'P0001';
+  end if;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_exige_organizador"("p_usuario" "uuid", "p_organizacao" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") RETURNS "void"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -337,6 +452,53 @@ end $$;
 
 
 ALTER FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_ocupadas"("p_evento" "uuid") RETURNS integer
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select count(*)::integer from public.ev_inscricoes
+   where evento_id = p_evento
+     and (situacao = 'confirmada' or (situacao = 'pendente_email' and segura_vaga))
+$$;
+
+
+ALTER FUNCTION "public"."ev_fn_ocupadas"("p_evento" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_publica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_e public.ev_eventos;
+  v_falta text[] := '{}';
+begin
+  perform public.ev_fn_exige_organizador(p_usuario, p_organizacao);
+  select * into v_e from public.ev_eventos where id = p_evento and organizacao_id = p_organizacao for update;
+  if v_e.id is null then
+    raise exception 'nao_encontrado' using errcode = 'P0001';
+  end if;
+  if v_e.situacao <> 'rascunho' then
+    raise exception 'evento_nao_rascunho' using errcode = 'P0001';
+  end if;
+  if pg_catalog.btrim(v_e.descricao) = '' then v_falta := pg_catalog.array_append(v_falta, 'descricao'); end if;
+  if v_e.inicio_em <= pg_catalog.now() then v_falta := pg_catalog.array_append(v_falta, 'inicio_futuro'); end if;
+  if v_e.formato = 'presencial' and (coalesce(pg_catalog.btrim(v_e.local_nome), '') = '' or coalesce(pg_catalog.btrim(v_e.cidade), '') = '' or v_e.uf is null) then
+    v_falta := pg_catalog.array_append(v_falta, 'local');
+  end if;
+  if v_e.formato = 'online' and v_e.link_online is null then v_falta := pg_catalog.array_append(v_falta, 'link_online'); end if;
+  if pg_catalog.cardinality(v_falta) > 0 then
+    raise exception 'evento_incompleto' using errcode = 'P0001', detail = pg_catalog.array_to_string(v_falta, ',');
+  end if;
+  update public.ev_eventos set situacao = 'publicado', publicado_em = coalesce(publicado_em, pg_catalog.now()) where id = p_evento;
+  perform public.ev_fn_registra_trilha(p_organizacao, p_evento, null, 'evento_publicado',
+    case when p_origem = 'mcp' then 'agente' else 'usuario' end, p_usuario, p_origem, '{}'::jsonb);
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_publica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb" DEFAULT '{}'::"jsonb") RETURNS bigint
@@ -412,6 +574,126 @@ end $$;
 
 
 ALTER FUNCTION "public"."ev_fn_revoga_credencial"("p_usuario" "uuid", "p_credencial" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_salva_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_dados" "jsonb", "p_perguntas" "jsonb", "p_origem" "text") RETURNS "uuid"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_e public.ev_eventos;
+  v_id uuid;
+  v_ocupadas integer;
+  v_p jsonb;
+  v_ordem smallint := 0;
+  v_antiga public.ev_perguntas;
+  v_tem_resposta boolean;
+  v_ids uuid[] := '{}';
+  v_opcoes text[];
+begin
+  perform public.ev_fn_exige_organizador(p_usuario, p_organizacao);
+  if p_origem not in ('formulario', 'mcp') then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  if pg_catalog.jsonb_array_length(coalesce(p_perguntas, '[]')) > 5 then
+    raise exception 'perguntas_demais' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.ev_eventos where slug = p_dados->>'slug' and id is distinct from p_evento) then
+    raise exception 'slug_evento_em_uso' using errcode = 'P0001';
+  end if;
+
+  if p_evento is null then
+    insert into public.ev_eventos (organizacao_id, slug, titulo, descricao, formato, local_nome, endereco, cidade, uf,
+      link_online, inicio_em, fim_em, fuso, capacidade, lista_espera_ativa, inscricoes_abrem_em, inscricoes_fecham_em,
+      visibilidade, criado_por)
+    values (p_organizacao, p_dados->>'slug', p_dados->>'titulo', coalesce(p_dados->>'descricao', ''),
+      (p_dados->>'formato')::public.ev_formato, p_dados->>'local_nome', p_dados->>'endereco', p_dados->>'cidade',
+      p_dados->>'uf', p_dados->>'link_online', (p_dados->>'inicio_em')::timestamptz, (p_dados->>'fim_em')::timestamptz,
+      coalesce(p_dados->>'fuso', 'America/Sao_Paulo'), (p_dados->>'capacidade')::integer,
+      coalesce((p_dados->>'lista_espera_ativa')::boolean, true), (p_dados->>'inscricoes_abrem_em')::timestamptz,
+      (p_dados->>'inscricoes_fecham_em')::timestamptz,
+      coalesce((p_dados->>'visibilidade')::public.ev_visibilidade, 'nao_listado'), p_usuario)
+    returning id into v_id;
+    perform public.ev_fn_registra_trilha(p_organizacao, v_id, null, 'evento_criado',
+      case when p_origem = 'mcp' then 'agente' else 'usuario' end, p_usuario, p_origem, '{}'::jsonb);
+  else
+    -- Trava o evento: a contagem de ocupadas e a nova capacidade valem juntas (11.18).
+    select * into v_e from public.ev_eventos where id = p_evento and organizacao_id = p_organizacao for update;
+    if v_e.id is null then
+      raise exception 'nao_encontrado' using errcode = 'P0001';
+    end if;
+    if v_e.situacao in ('cancelado', 'encerrado') then
+      raise exception 'evento_fechado' using errcode = 'P0001';
+    end if;
+    v_ocupadas := public.ev_fn_ocupadas(p_evento);
+    if (p_dados->>'capacidade')::integer < v_ocupadas then
+      raise exception 'capacidade_abaixo' using errcode = 'P0001', detail = v_ocupadas::text;
+    end if;
+    update public.ev_eventos set
+      slug = p_dados->>'slug', titulo = p_dados->>'titulo', descricao = coalesce(p_dados->>'descricao', ''),
+      formato = (p_dados->>'formato')::public.ev_formato, local_nome = p_dados->>'local_nome',
+      endereco = p_dados->>'endereco', cidade = p_dados->>'cidade', uf = p_dados->>'uf',
+      link_online = p_dados->>'link_online', inicio_em = (p_dados->>'inicio_em')::timestamptz,
+      fim_em = (p_dados->>'fim_em')::timestamptz, fuso = coalesce(p_dados->>'fuso', 'America/Sao_Paulo'),
+      capacidade = (p_dados->>'capacidade')::integer,
+      lista_espera_ativa = coalesce((p_dados->>'lista_espera_ativa')::boolean, true),
+      inscricoes_abrem_em = (p_dados->>'inscricoes_abrem_em')::timestamptz,
+      inscricoes_fecham_em = (p_dados->>'inscricoes_fecham_em')::timestamptz,
+      visibilidade = coalesce((p_dados->>'visibilidade')::public.ev_visibilidade, 'nao_listado')
+     where id = p_evento;
+    v_id := p_evento;
+    perform public.ev_fn_registra_trilha(p_organizacao, v_id, null, 'evento_editado',
+      case when p_origem = 'mcp' then 'agente' else 'usuario' end, p_usuario, p_origem, '{}'::jsonb);
+  end if;
+
+  -- Perguntas. Primeiro tira todas as ativas da ordem (arquivando), para que a nova ordem não
+  -- esbarre no índice único; depois reativa as que continuam, na posição nova.
+  update public.ev_perguntas set arquivada_em = pg_catalog.now() where evento_id = v_id and arquivada_em is null;
+  for v_p in select * from pg_catalog.jsonb_array_elements(coalesce(p_perguntas, '[]')) loop
+    v_ordem := v_ordem + 1;
+    v_opcoes := case when v_p->>'tipo' = 'escolha_unica'
+                     then array(select pg_catalog.jsonb_array_elements_text(v_p->'opcoes')) end;
+    v_antiga := null;
+    if v_p->>'id' is not null and v_p->>'id' <> '' then
+      select * into v_antiga from public.ev_perguntas where id = (v_p->>'id')::uuid and evento_id = v_id;
+    end if;
+    if v_antiga.id is not null then
+      v_tem_resposta := exists (select 1 from public.ev_respostas where pergunta_id = v_antiga.id);
+      if not v_tem_resposta or (v_antiga.tipo::text = v_p->>'tipo' and v_antiga.opcoes is not distinct from v_opcoes) then
+        update public.ev_perguntas
+           set ordem = v_ordem, texto = v_p->>'texto', tipo = (v_p->>'tipo')::public.ev_tipo_pergunta,
+               opcoes = v_opcoes, obrigatoria = coalesce((v_p->>'obrigatoria')::boolean, false), arquivada_em = null
+         where id = v_antiga.id;
+        v_ids := pg_catalog.array_append(v_ids, v_antiga.id);
+        continue;
+      end if;
+    end if;
+    insert into public.ev_perguntas (evento_id, ordem, texto, tipo, opcoes, obrigatoria)
+    values (v_id, v_ordem, v_p->>'texto', (v_p->>'tipo')::public.ev_tipo_pergunta, v_opcoes,
+            coalesce((v_p->>'obrigatoria')::boolean, false))
+    returning id into v_antiga.id;
+    v_ids := pg_catalog.array_append(v_ids, v_antiga.id);
+  end loop;
+  -- As que saíram: sem resposta, apagadas; com resposta, ficam arquivadas.
+  delete from public.ev_perguntas p
+   where p.evento_id = v_id and p.arquivada_em is not null and not (p.id = any (v_ids))
+     and not exists (select 1 from public.ev_respostas r where r.pergunta_id = p.id);
+  return v_id;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_salva_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_dados" "jsonb", "p_perguntas" "jsonb", "p_origem" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_sem_acento"("p" "text") RETURNS "text"
+    LANGUAGE "sql" IMMUTABLE PARALLEL SAFE
+    SET "search_path" TO ''
+    AS $$
+  select extensions.unaccent('extensions.unaccent'::regdictionary, coalesce(p, ''))
+$$;
+
+
+ALTER FUNCTION "public"."ev_fn_sem_acento"("p" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_fn_troca_codigo_oauth"("p_codigo_hash" "text", "p_cliente" "uuid", "p_redirect_uri" "text", "p_challenge_do_verifier" "text", "p_token_hash" "text", "p_token_prefixo" "text") RETURNS "uuid"
@@ -559,6 +841,80 @@ CREATE TABLE IF NOT EXISTS "public"."ev_credenciais" (
 ALTER TABLE "public"."ev_credenciais" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."ev_eventos" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "organizacao_id" "uuid" NOT NULL,
+    "slug" "text" NOT NULL,
+    "titulo" "text" NOT NULL,
+    "descricao" "text" DEFAULT ''::"text" NOT NULL,
+    "formato" "public"."ev_formato" NOT NULL,
+    "local_nome" "text",
+    "endereco" "text",
+    "cidade" "text",
+    "uf" character(2),
+    "link_online" "text",
+    "inicio_em" timestamp with time zone NOT NULL,
+    "fim_em" timestamp with time zone NOT NULL,
+    "fuso" "text" DEFAULT 'America/Sao_Paulo'::"text" NOT NULL,
+    "capacidade" integer NOT NULL,
+    "lista_espera_ativa" boolean DEFAULT true NOT NULL,
+    "inscricoes_abrem_em" timestamp with time zone,
+    "inscricoes_fecham_em" timestamp with time zone,
+    "visibilidade" "public"."ev_visibilidade" DEFAULT 'nao_listado'::"public"."ev_visibilidade" NOT NULL,
+    "situacao" "public"."ev_situacao_evento" DEFAULT 'rascunho'::"public"."ev_situacao_evento" NOT NULL,
+    "publicado_em" timestamp with time zone,
+    "cancelado_em" timestamp with time zone,
+    "motivo_cancelamento" "text",
+    "criado_por" "uuid" NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "busca" "tsvector" GENERATED ALWAYS AS ("to_tsvector"('"portuguese"'::"regconfig", "public"."ev_fn_sem_acento"((((("titulo" || ' '::"text") || "descricao") || ' '::"text") || COALESCE("cidade", ''::"text"))))) STORED,
+    CONSTRAINT "ev_eventos_capacidade_check" CHECK ((("capacidade" >= 1) AND ("capacidade" <= 10000))),
+    CONSTRAINT "ev_eventos_cidade_check" CHECK (("char_length"("cidade") <= 80)),
+    CONSTRAINT "ev_eventos_descricao_check" CHECK (("char_length"("descricao") <= 10000)),
+    CONSTRAINT "ev_eventos_endereco_check" CHECK (("char_length"("endereco") <= 200)),
+    CONSTRAINT "ev_eventos_fim" CHECK ((("fim_em" > "inicio_em") AND ("fim_em" <= ("inicio_em" + '3 days'::interval)))),
+    CONSTRAINT "ev_eventos_link_online_check" CHECK ((("link_online" ~ '^https://'::"text") AND ("char_length"("link_online") <= 500))),
+    CONSTRAINT "ev_eventos_local_nome_check" CHECK (("char_length"("local_nome") <= 120)),
+    CONSTRAINT "ev_eventos_periodo" CHECK ((("inscricoes_fecham_em" IS NULL) OR ("inscricoes_abrem_em" IS NULL) OR ("inscricoes_fecham_em" > "inscricoes_abrem_em"))),
+    CONSTRAINT "ev_eventos_slug_check" CHECK (("slug" ~ '^[a-z0-9-]{3,60}$'::"text")),
+    CONSTRAINT "ev_eventos_titulo_check" CHECK ((("char_length"("titulo") >= 3) AND ("char_length"("titulo") <= 120))),
+    CONSTRAINT "ev_eventos_uf_check" CHECK (("uf" ~ '^[A-Z]{2}$'::"text"))
+);
+
+
+ALTER TABLE "public"."ev_eventos" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."ev_inscricoes" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "evento_id" "uuid" NOT NULL,
+    "usuario_id" "uuid",
+    "nome" "text" NOT NULL,
+    "email" "extensions"."citext" NOT NULL,
+    "situacao" "public"."ev_situacao_inscricao" NOT NULL,
+    "posicao_espera" integer,
+    "origem" "public"."ev_origem_inscricao" NOT NULL,
+    "ingresso_token_hash" "text",
+    "ingresso_versao" integer DEFAULT 1 NOT NULL,
+    "email_token_hash" "text",
+    "pendente_ate" timestamp with time zone,
+    "segura_vaga" boolean,
+    "confirmada_em" timestamp with time zone,
+    "checkin_em" timestamp with time zone,
+    "checkin_por" "uuid",
+    "cancelada_em" timestamp with time zone,
+    "cancelada_por" "public"."ev_cancelada_por",
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "atualizado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "anonimizada_em" timestamp with time zone,
+    CONSTRAINT "ev_inscricoes_nome_check" CHECK ((("char_length"("nome") >= 2) AND ("char_length"("nome") <= 120)))
+);
+
+
+ALTER TABLE "public"."ev_inscricoes" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."ev_limites" (
     "chave" "text" NOT NULL,
     "acao" "text" NOT NULL,
@@ -663,6 +1019,35 @@ CREATE TABLE IF NOT EXISTS "public"."ev_organizacoes" (
 ALTER TABLE "public"."ev_organizacoes" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."ev_perguntas" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "evento_id" "uuid" NOT NULL,
+    "ordem" smallint NOT NULL,
+    "texto" "text" NOT NULL,
+    "tipo" "public"."ev_tipo_pergunta" NOT NULL,
+    "opcoes" "text"[],
+    "obrigatoria" boolean DEFAULT false NOT NULL,
+    "arquivada_em" timestamp with time zone,
+    CONSTRAINT "ev_perguntas_opcoes" CHECK (((("tipo" = 'escolha_unica'::"public"."ev_tipo_pergunta") AND (("cardinality"("opcoes") >= 2) AND ("cardinality"("opcoes") <= 10))) OR (("tipo" <> 'escolha_unica'::"public"."ev_tipo_pergunta") AND ("opcoes" IS NULL)))),
+    CONSTRAINT "ev_perguntas_ordem_check" CHECK ((("ordem" >= 1) AND ("ordem" <= 5))),
+    CONSTRAINT "ev_perguntas_texto_check" CHECK ((("char_length"("texto") >= 1) AND ("char_length"("texto") <= 200)))
+);
+
+
+ALTER TABLE "public"."ev_perguntas" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."ev_respostas" (
+    "inscricao_id" "uuid" NOT NULL,
+    "pergunta_id" "uuid" NOT NULL,
+    "valor" "text" NOT NULL,
+    CONSTRAINT "ev_respostas_valor_check" CHECK (("char_length"("valor") <= 500))
+);
+
+
+ALTER TABLE "public"."ev_respostas" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."ev_trilha" (
     "id" bigint NOT NULL,
     "organizacao_id" "uuid",
@@ -729,6 +1114,26 @@ ALTER TABLE ONLY "public"."ev_credenciais"
 
 
 
+ALTER TABLE ONLY "public"."ev_eventos"
+    ADD CONSTRAINT "ev_eventos_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."ev_eventos"
+    ADD CONSTRAINT "ev_eventos_slug_key" UNIQUE ("slug");
+
+
+
+ALTER TABLE ONLY "public"."ev_inscricoes"
+    ADD CONSTRAINT "ev_inscricoes_ingresso_token_hash_key" UNIQUE ("ingresso_token_hash");
+
+
+
+ALTER TABLE ONLY "public"."ev_inscricoes"
+    ADD CONSTRAINT "ev_inscricoes_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."ev_limites"
     ADD CONSTRAINT "ev_limites_pkey" PRIMARY KEY ("chave", "acao", "janela_inicio");
 
@@ -771,6 +1176,16 @@ ALTER TABLE ONLY "public"."ev_organizacoes"
 
 ALTER TABLE ONLY "public"."ev_organizacoes"
     ADD CONSTRAINT "ev_organizacoes_slug_key" UNIQUE ("slug");
+
+
+
+ALTER TABLE ONLY "public"."ev_perguntas"
+    ADD CONSTRAINT "ev_perguntas_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."ev_respostas"
+    ADD CONSTRAINT "ev_respostas_pkey" PRIMARY KEY ("inscricao_id", "pergunta_id");
 
 
 
@@ -818,6 +1233,42 @@ CREATE INDEX "ev_credenciais_usuario" ON "public"."ev_credenciais" USING "btree"
 
 
 
+CREATE INDEX "ev_eventos_busca" ON "public"."ev_eventos" USING "gin" ("busca");
+
+
+
+CREATE INDEX "ev_eventos_criado_por" ON "public"."ev_eventos" USING "btree" ("criado_por");
+
+
+
+CREATE INDEX "ev_eventos_organizacao" ON "public"."ev_eventos" USING "btree" ("organizacao_id", "inicio_em");
+
+
+
+CREATE INDEX "ev_eventos_vitrine" ON "public"."ev_eventos" USING "btree" ("situacao", "visibilidade", "inicio_em");
+
+
+
+CREATE UNIQUE INDEX "ev_inscricoes_ativa" ON "public"."ev_inscricoes" USING "btree" ("evento_id", "email") WHERE ("situacao" = ANY (ARRAY['pendente_email'::"public"."ev_situacao_inscricao", 'confirmada'::"public"."ev_situacao_inscricao", 'lista_espera'::"public"."ev_situacao_inscricao"]));
+
+
+
+CREATE INDEX "ev_inscricoes_checkin_por" ON "public"."ev_inscricoes" USING "btree" ("checkin_por");
+
+
+
+CREATE INDEX "ev_inscricoes_email" ON "public"."ev_inscricoes" USING "btree" ("email");
+
+
+
+CREATE INDEX "ev_inscricoes_evento" ON "public"."ev_inscricoes" USING "btree" ("evento_id", "situacao", "posicao_espera");
+
+
+
+CREATE INDEX "ev_inscricoes_usuario" ON "public"."ev_inscricoes" USING "btree" ("usuario_id");
+
+
+
 CREATE UNIQUE INDEX "ev_membros_ativo" ON "public"."ev_membros" USING "btree" ("organizacao_id", "usuario_id") WHERE ("removido_em" IS NULL);
 
 
@@ -827,6 +1278,10 @@ CREATE INDEX "ev_membros_usuario" ON "public"."ev_membros" USING "btree" ("usuar
 
 
 CREATE INDEX "ev_notificacoes_a_enviar" ON "public"."ev_notificacoes" USING "btree" ("criado_em") WHERE ("situacao" <> 'enviada'::"public"."ev_situacao_notificacao");
+
+
+
+CREATE INDEX "ev_notificacoes_inscricao" ON "public"."ev_notificacoes" USING "btree" ("inscricao_id");
 
 
 
@@ -854,11 +1309,27 @@ CREATE INDEX "ev_organizacoes_criada_por" ON "public"."ev_organizacoes" USING "b
 
 
 
+CREATE UNIQUE INDEX "ev_perguntas_ordem" ON "public"."ev_perguntas" USING "btree" ("evento_id", "ordem") WHERE ("arquivada_em" IS NULL);
+
+
+
+CREATE INDEX "ev_respostas_pergunta" ON "public"."ev_respostas" USING "btree" ("pergunta_id");
+
+
+
 CREATE INDEX "ev_trilha_evento" ON "public"."ev_trilha" USING "btree" ("evento_id", "criado_em");
 
 
 
 CREATE INDEX "ev_trilha_inscricao" ON "public"."ev_trilha" USING "btree" ("inscricao_id");
+
+
+
+CREATE OR REPLACE TRIGGER "ev_tg_atualizado_em" BEFORE UPDATE ON "public"."ev_eventos" FOR EACH ROW EXECUTE FUNCTION "public"."ev_tg_atualizado_em"();
+
+
+
+CREATE OR REPLACE TRIGGER "ev_tg_atualizado_em" BEFORE UPDATE ON "public"."ev_inscricoes" FOR EACH ROW EXECUTE FUNCTION "public"."ev_tg_atualizado_em"();
 
 
 
@@ -903,6 +1374,31 @@ ALTER TABLE ONLY "public"."ev_credenciais"
 
 
 
+ALTER TABLE ONLY "public"."ev_eventos"
+    ADD CONSTRAINT "ev_eventos_criado_por_fkey" FOREIGN KEY ("criado_por") REFERENCES "public"."ev_usuarios"("id");
+
+
+
+ALTER TABLE ONLY "public"."ev_eventos"
+    ADD CONSTRAINT "ev_eventos_organizacao_id_fkey" FOREIGN KEY ("organizacao_id") REFERENCES "public"."ev_organizacoes"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."ev_inscricoes"
+    ADD CONSTRAINT "ev_inscricoes_checkin_por_fkey" FOREIGN KEY ("checkin_por") REFERENCES "public"."ev_usuarios"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."ev_inscricoes"
+    ADD CONSTRAINT "ev_inscricoes_evento_id_fkey" FOREIGN KEY ("evento_id") REFERENCES "public"."ev_eventos"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."ev_inscricoes"
+    ADD CONSTRAINT "ev_inscricoes_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."ev_usuarios"("id") ON DELETE SET NULL;
+
+
+
 ALTER TABLE ONLY "public"."ev_membros"
     ADD CONSTRAINT "ev_membros_organizacao_id_fkey" FOREIGN KEY ("organizacao_id") REFERENCES "public"."ev_organizacoes"("id") ON DELETE CASCADE;
 
@@ -910,6 +1406,11 @@ ALTER TABLE ONLY "public"."ev_membros"
 
 ALTER TABLE ONLY "public"."ev_membros"
     ADD CONSTRAINT "ev_membros_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."ev_usuarios"("id");
+
+
+
+ALTER TABLE ONLY "public"."ev_notificacoes"
+    ADD CONSTRAINT "ev_notificacoes_inscricao_fk" FOREIGN KEY ("inscricao_id") REFERENCES "public"."ev_inscricoes"("id") ON DELETE SET NULL;
 
 
 
@@ -943,10 +1444,31 @@ ALTER TABLE ONLY "public"."ev_organizacoes"
 
 
 
+ALTER TABLE ONLY "public"."ev_perguntas"
+    ADD CONSTRAINT "ev_perguntas_evento_id_fkey" FOREIGN KEY ("evento_id") REFERENCES "public"."ev_eventos"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."ev_respostas"
+    ADD CONSTRAINT "ev_respostas_inscricao_id_fkey" FOREIGN KEY ("inscricao_id") REFERENCES "public"."ev_inscricoes"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."ev_respostas"
+    ADD CONSTRAINT "ev_respostas_pergunta_id_fkey" FOREIGN KEY ("pergunta_id") REFERENCES "public"."ev_perguntas"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE "public"."ev_convites" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."ev_credenciais" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."ev_eventos" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."ev_inscricoes" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."ev_limites" ENABLE ROW LEVEL SECURITY;
@@ -965,6 +1487,12 @@ ALTER TABLE "public"."ev_oauth_codigos" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."ev_organizacoes" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."ev_perguntas" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."ev_respostas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."ev_trilha" ENABLE ROW LEVEL SECURITY;
@@ -1010,6 +1538,11 @@ GRANT ALL ON FUNCTION "public"."ev_fn_cria_organizacao"("p_usuario" "uuid", "p_n
 
 
 
+REVOKE ALL ON FUNCTION "public"."ev_fn_despublica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_despublica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."ev_fn_edita_organizacao"("p_usuario" "uuid", "p_organizacao" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_descricao" "text", "p_origem" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_edita_organizacao"("p_usuario" "uuid", "p_organizacao" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_descricao" "text", "p_origem" "text") TO "service_role";
 
@@ -1025,8 +1558,23 @@ GRANT ALL ON FUNCTION "public"."ev_fn_exige_administrador"("p_usuario" "uuid", "
 
 
 
+REVOKE ALL ON FUNCTION "public"."ev_fn_exige_organizador"("p_usuario" "uuid", "p_organizacao" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_exige_organizador"("p_usuario" "uuid", "p_organizacao" "uuid") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_ocupadas"("p_evento" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_ocupadas"("p_evento" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_publica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_publica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") TO "service_role";
 
 
 
@@ -1047,6 +1595,16 @@ GRANT ALL ON FUNCTION "public"."ev_fn_remove_membro"("p_usuario" "uuid", "p_orga
 
 REVOKE ALL ON FUNCTION "public"."ev_fn_revoga_credencial"("p_usuario" "uuid", "p_credencial" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_revoga_credencial"("p_usuario" "uuid", "p_credencial" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_salva_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_dados" "jsonb", "p_perguntas" "jsonb", "p_origem" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_salva_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_dados" "jsonb", "p_perguntas" "jsonb", "p_origem" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_sem_acento"("p" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_sem_acento"("p" "text") TO "service_role";
 
 
 
@@ -1078,6 +1636,14 @@ GRANT ALL ON TABLE "public"."ev_credenciais" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."ev_eventos" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."ev_inscricoes" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."ev_limites" TO "service_role";
 
 
@@ -1099,6 +1665,14 @@ GRANT ALL ON TABLE "public"."ev_oauth_codigos" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."ev_organizacoes" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."ev_perguntas" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."ev_respostas" TO "service_role";
 
 
 

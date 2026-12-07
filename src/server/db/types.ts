@@ -66,6 +66,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ev_eventos": {
+                  Row: {
+                    "atualizado_em": string,"busca": unknown,"cancelado_em": string | null,"capacidade": number,"cidade": string | null,"criado_em": string,"criado_por": string,"descricao": string,"endereco": string | null,"fim_em": string,"formato": Database["public"]['Enums']["ev_formato"],"fuso": string,"id": string,"inicio_em": string,"inscricoes_abrem_em": string | null,"inscricoes_fecham_em": string | null,"link_online": string | null,"lista_espera_ativa": boolean,"local_nome": string | null,"motivo_cancelamento": string | null,"organizacao_id": string,"publicado_em": string | null,"situacao": Database["public"]['Enums']["ev_situacao_evento"],"slug": string,"titulo": string,"uf": string | null,"visibilidade": Database["public"]['Enums']["ev_visibilidade"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "atualizado_em"?: string,"busca"?: never,"cancelado_em"?: string | null,"capacidade": number,"cidade"?: string | null,"criado_em"?: string,"criado_por": string,"descricao"?: string,"endereco"?: string | null,"fim_em": string,"formato": Database["public"]['Enums']["ev_formato"],"fuso"?: string,"id"?: string,"inicio_em": string,"inscricoes_abrem_em"?: string | null,"inscricoes_fecham_em"?: string | null,"link_online"?: string | null,"lista_espera_ativa"?: boolean,"local_nome"?: string | null,"motivo_cancelamento"?: string | null,"organizacao_id": string,"publicado_em"?: string | null,"situacao"?: Database["public"]['Enums']["ev_situacao_evento"],"slug": string,"titulo": string,"uf"?: string | null,"visibilidade"?: Database["public"]['Enums']["ev_visibilidade"]
+                  }
+                  Update: {
+                    "atualizado_em"?: string,"busca"?: never,"cancelado_em"?: string | null,"capacidade"?: number,"cidade"?: string | null,"criado_em"?: string,"criado_por"?: string,"descricao"?: string,"endereco"?: string | null,"fim_em"?: string,"formato"?: Database["public"]['Enums']["ev_formato"],"fuso"?: string,"id"?: string,"inicio_em"?: string,"inscricoes_abrem_em"?: string | null,"inscricoes_fecham_em"?: string | null,"link_online"?: string | null,"lista_espera_ativa"?: boolean,"local_nome"?: string | null,"motivo_cancelamento"?: string | null,"organizacao_id"?: string,"publicado_em"?: string | null,"situacao"?: Database["public"]['Enums']["ev_situacao_evento"],"slug"?: string,"titulo"?: string,"uf"?: string | null,"visibilidade"?: Database["public"]['Enums']["ev_visibilidade"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ev_eventos_criado_por_fkey"
+      columns: ["criado_por"]
+isOneToOne: false
+      referencedRelation: "ev_usuarios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ev_eventos_organizacao_id_fkey"
+      columns: ["organizacao_id"]
+isOneToOne: false
+      referencedRelation: "ev_organizacoes"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ev_inscricoes": {
+                  Row: {
+                    "anonimizada_em": string | null,"atualizado_em": string,"cancelada_em": string | null,"cancelada_por": Database["public"]['Enums']["ev_cancelada_por"] | null,"checkin_em": string | null,"checkin_por": string | null,"confirmada_em": string | null,"criado_em": string,"email": string,"email_token_hash": string | null,"evento_id": string,"id": string,"ingresso_token_hash": string | null,"ingresso_versao": number,"nome": string,"origem": Database["public"]['Enums']["ev_origem_inscricao"],"pendente_ate": string | null,"posicao_espera": number | null,"segura_vaga": boolean | null,"situacao": Database["public"]['Enums']["ev_situacao_inscricao"],"usuario_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anonimizada_em"?: string | null,"atualizado_em"?: string,"cancelada_em"?: string | null,"cancelada_por"?: Database["public"]['Enums']["ev_cancelada_por"] | null,"checkin_em"?: string | null,"checkin_por"?: string | null,"confirmada_em"?: string | null,"criado_em"?: string,"email": string,"email_token_hash"?: string | null,"evento_id": string,"id"?: string,"ingresso_token_hash"?: string | null,"ingresso_versao"?: number,"nome": string,"origem": Database["public"]['Enums']["ev_origem_inscricao"],"pendente_ate"?: string | null,"posicao_espera"?: number | null,"segura_vaga"?: boolean | null,"situacao": Database["public"]['Enums']["ev_situacao_inscricao"],"usuario_id"?: string | null
+                  }
+                  Update: {
+                    "anonimizada_em"?: string | null,"atualizado_em"?: string,"cancelada_em"?: string | null,"cancelada_por"?: Database["public"]['Enums']["ev_cancelada_por"] | null,"checkin_em"?: string | null,"checkin_por"?: string | null,"confirmada_em"?: string | null,"criado_em"?: string,"email"?: string,"email_token_hash"?: string | null,"evento_id"?: string,"id"?: string,"ingresso_token_hash"?: string | null,"ingresso_versao"?: number,"nome"?: string,"origem"?: Database["public"]['Enums']["ev_origem_inscricao"],"pendente_ate"?: string | null,"posicao_espera"?: number | null,"segura_vaga"?: boolean | null,"situacao"?: Database["public"]['Enums']["ev_situacao_inscricao"],"usuario_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ev_inscricoes_checkin_por_fkey"
+      columns: ["checkin_por"]
+isOneToOne: false
+      referencedRelation: "ev_usuarios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ev_inscricoes_evento_id_fkey"
+      columns: ["evento_id"]
+isOneToOne: false
+      referencedRelation: "ev_eventos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ev_inscricoes_usuario_id_fkey"
+      columns: ["usuario_id"]
+isOneToOne: false
+      referencedRelation: "ev_usuarios"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ev_limites": {
                   Row: {
                     "acao": string,"chave": string,"contagem": number,"janela_inicio": string
@@ -119,6 +177,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "ev_notificacoes_inscricao_fk"
+      columns: ["inscricao_id"]
+isOneToOne: false
+      referencedRelation: "ev_inscricoes"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "ev_notificacoes_organizacao_id_fkey"
       columns: ["organizacao_id"]
 isOneToOne: false
@@ -198,6 +262,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ev_perguntas": {
+                  Row: {
+                    "arquivada_em": string | null,"evento_id": string,"id": string,"obrigatoria": boolean,"opcoes": (string)[] | null,"ordem": number,"texto": string,"tipo": Database["public"]['Enums']["ev_tipo_pergunta"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "arquivada_em"?: string | null,"evento_id": string,"id"?: string,"obrigatoria"?: boolean,"opcoes"?: (string)[] | null,"ordem": number,"texto": string,"tipo": Database["public"]['Enums']["ev_tipo_pergunta"]
+                  }
+                  Update: {
+                    "arquivada_em"?: string | null,"evento_id"?: string,"id"?: string,"obrigatoria"?: boolean,"opcoes"?: (string)[] | null,"ordem"?: number,"texto"?: string,"tipo"?: Database["public"]['Enums']["ev_tipo_pergunta"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ev_perguntas_evento_id_fkey"
+      columns: ["evento_id"]
+isOneToOne: false
+      referencedRelation: "ev_eventos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ev_respostas": {
+                  Row: {
+                    "inscricao_id": string,"pergunta_id": string,"valor": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "inscricao_id": string,"pergunta_id": string,"valor": string
+                  }
+                  Update: {
+                    "inscricao_id"?: string,"pergunta_id"?: string,"valor"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ev_respostas_inscricao_id_fkey"
+      columns: ["inscricao_id"]
+isOneToOne: false
+      referencedRelation: "ev_inscricoes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ev_respostas_pergunta_id_fkey"
+      columns: ["pergunta_id"]
+isOneToOne: false
+      referencedRelation: "ev_perguntas"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ev_trilha": {
                   Row: {
                     "ator_tipo": string,"ator_usuario_id": string | null,"criado_em": string,"dados": NonNullable<Json>,"evento_id": string | null,"id": number,"inscricao_id": string | null,"organizacao_id": string | null,"origem": string,"tipo": string
@@ -250,6 +360,9 @@ isOneToOne: false
 "ev_fn_cria_organizacao":
 { Args: { "p_email_contato": string,"p_limite": number,"p_nome": string,"p_slug": string,"p_usuario": string }; Returns: string
                            },
+"ev_fn_despublica_evento":
+{ Args: { "p_evento": string,"p_organizacao": string,"p_origem": string,"p_usuario": string }; Returns: undefined
+                           },
 "ev_fn_edita_organizacao":
 { Args: { "p_descricao": string,"p_email_contato": string,"p_nome": string,"p_organizacao": string,"p_origem": string,"p_slug": string,"p_usuario": string }; Returns: undefined
                            },
@@ -259,8 +372,17 @@ isOneToOne: false
 "ev_fn_exige_administrador":
 { Args: { "p_organizacao": string,"p_usuario": string }; Returns: undefined
                            },
+"ev_fn_exige_organizador":
+{ Args: { "p_organizacao": string,"p_usuario": string }; Returns: undefined
+                           },
 "ev_fn_muda_papel":
 { Args: { "p_membro": string,"p_organizacao": string,"p_papel": Database["public"]['Enums']["ev_papel"],"p_usuario": string }; Returns: undefined
+                           },
+"ev_fn_ocupadas":
+{ Args: { "p_evento": string }; Returns: number
+                           },
+"ev_fn_publica_evento":
+{ Args: { "p_evento": string,"p_organizacao": string,"p_origem": string,"p_usuario": string }; Returns: undefined
                            },
 "ev_fn_registra_trilha":
 { Args: { "p_ator_tipo": string,"p_ator_usuario": string,"p_dados"?: Json,"p_evento": string,"p_inscricao": string,"p_organizacao": string,"p_origem": string,"p_tipo": string }; Returns: number
@@ -274,12 +396,18 @@ isOneToOne: false
 "ev_fn_revoga_credencial":
 { Args: { "p_credencial": string,"p_usuario": string }; Returns: undefined
                            },
+"ev_fn_salva_evento":
+{ Args: { "p_dados": Json,"p_evento": string,"p_organizacao": string,"p_origem": string,"p_perguntas": Json,"p_usuario": string }; Returns: string
+                           },
+"ev_fn_sem_acento":
+{ Args: { "p": string }; Returns: string
+                           },
 "ev_fn_troca_codigo_oauth":
 { Args: { "p_challenge_do_verifier": string,"p_cliente": string,"p_codigo_hash": string,"p_redirect_uri": string,"p_token_hash": string,"p_token_prefixo": string }; Returns: string
                            }
           }
           Enums: {
-            "ev_papel": "administrador"|"organizador"|"recepcao","ev_situacao_notificacao": "pendente"|"enviada"|"falhou","ev_tipo_cliente": "dcr"|"cimd"
+            "ev_cancelada_por": "participante"|"organizacao"|"evento_cancelado","ev_formato": "presencial"|"online","ev_origem_inscricao": "agente"|"pagina"|"equipe","ev_papel": "administrador"|"organizador"|"recepcao","ev_situacao_evento": "rascunho"|"publicado"|"cancelado"|"encerrado","ev_situacao_inscricao": "pendente_email"|"confirmada"|"lista_espera"|"cancelada"|"expirada","ev_situacao_notificacao": "pendente"|"enviada"|"falhou","ev_tipo_cliente": "dcr"|"cimd","ev_tipo_pergunta": "texto_curto"|"escolha_unica"|"sim_nao","ev_visibilidade": "publico"|"nao_listado"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -395,7 +523,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "ev_papel": ["administrador", "organizador", "recepcao"],"ev_situacao_notificacao": ["pendente", "enviada", "falhou"],"ev_tipo_cliente": ["dcr", "cimd"]
+            "ev_cancelada_por": ["participante", "organizacao", "evento_cancelado"],"ev_formato": ["presencial", "online"],"ev_origem_inscricao": ["agente", "pagina", "equipe"],"ev_papel": ["administrador", "organizador", "recepcao"],"ev_situacao_evento": ["rascunho", "publicado", "cancelado", "encerrado"],"ev_situacao_inscricao": ["pendente_email", "confirmada", "lista_espera", "cancelada", "expirada"],"ev_situacao_notificacao": ["pendente", "enviada", "falhou"],"ev_tipo_cliente": ["dcr", "cimd"],"ev_tipo_pergunta": ["texto_curto", "escolha_unica", "sim_nao"],"ev_visibilidade": ["publico", "nao_listado"]
           }
         }
 } as const
