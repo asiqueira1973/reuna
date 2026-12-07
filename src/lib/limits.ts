@@ -37,6 +37,9 @@ export const PKCE_VERIFIER_MAX = 128;
 export const CIMD_TIMEOUT_MS = 3000;
 export const CIMD_MAX_BYTES = 16 * 1024;
 export const CIMD_CACHE_MAX_S = 24 * 3600;
+// Buscas de documento CIMD (cache vencido ou cliente novo) por IP por hora: a busca sai para a
+// internet e pode acontecer antes do login (6.4).
+export const CIMD_BUSCAS_POR_IP_HORA = 20;
 export const CIMD_URL_MAX = 500;
 
 // Credencial do conector (6.3): evm_ + 32 bytes; último uso gravado no máximo 1×/min.

@@ -212,6 +212,26 @@ end $$;
 ALTER FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid", "p_ui" "text") RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  if p_ui is null or p_ui not in ('sim', 'nao') then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  update public.ev_credenciais
+     set ui_cliente = p_ui
+   where id = p_credencial
+     and revogada_em is null
+     and ui_cliente is distinct from p_ui;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid", "p_ui" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_fn_revoga_credencial"("p_usuario" "uuid", "p_credencial" "uuid") RETURNS "void"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -367,8 +387,10 @@ CREATE TABLE IF NOT EXISTS "public"."ev_credenciais" (
     "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
     "ultimo_uso_em" timestamp with time zone,
     "revogada_em" timestamp with time zone,
+    "ui_cliente" "text",
     CONSTRAINT "ev_credenciais_escopos" CHECK ((("escopos" <@ ARRAY['participar'::"text", 'organizar'::"text"]) AND ('participar'::"text" = ANY ("escopos")))),
-    CONSTRAINT "ev_credenciais_organizar" CHECK ((('organizar'::"text" = ANY ("escopos")) = ("organizacao_id" IS NOT NULL)))
+    CONSTRAINT "ev_credenciais_organizar" CHECK ((('organizar'::"text" = ANY ("escopos")) = ("organizacao_id" IS NOT NULL))),
+    CONSTRAINT "ev_credenciais_ui_cliente" CHECK ((("ui_cliente" IS NULL) OR ("ui_cliente" = ANY (ARRAY['sim'::"text", 'nao'::"text"]))))
 );
 
 
@@ -769,6 +791,11 @@ GRANT ALL ON FUNCTION "public"."ev_fn_entra_usuario"("p_google_sub" "text", "p_e
 
 REVOKE ALL ON FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid", "p_ui" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid", "p_ui" "text") TO "service_role";
 
 
 

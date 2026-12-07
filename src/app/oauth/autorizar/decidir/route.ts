@@ -5,6 +5,7 @@
 // ?error=access_denied&state. Pedido inválido → 400, sem redirecionar.
 import { NextResponse, type NextRequest } from "next/server";
 import type { Escopo } from "@/lib/limits";
+import { ipKey } from "@/server/abuse";
 import { requireUsuario } from "@/server/auth/require-usuario";
 import { errorResponse } from "@/server/http";
 import { authorizeParamsFrom, checkAuthorizeParams, consentUrl, withParams } from "@/server/oauth/authorize";
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest) {
   if (usuario instanceof Response) return usuario;
   const form = await req.formData().catch(() => null);
   const p = authorizeParamsFrom(form);
-  const check = await checkAuthorizeParams(p);
+  const check = await checkAuthorizeParams(p, ipKey(req));
   if (!check.ok) return Response.json({ error: check.error }, { status: 400 });
   const { client, redirectUri, codeChallenge, state } = check.req;
   const extra: Record<string, string> = state ? { state } : {};

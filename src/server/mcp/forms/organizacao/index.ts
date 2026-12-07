@@ -42,9 +42,12 @@ export const formularioOrganizacao: DefinicaoFormulario<typeof schemaOrganizacao
         { tipo: "textarea", nome: "descricao", rotulo: c.descricaoCampo, max: ORGANIZACAO_DESCRICAO_MAX },
       ],
       valores: {
-        nome: texto(args.nome, o.nome),
         slug: texto(args.slug, o.slug),
         email_contato: texto(args.email_contato, o.email_contato),
+      },
+      // Nome e descrição são texto livre de quem escreveu a organização (20.3).
+      conteudo_de_terceiros: {
+        nome: texto(args.nome, o.nome),
         descricao: typeof args.descricao === "string" ? args.descricao : (o.descricao ?? ""),
       },
       botao: c.botao,

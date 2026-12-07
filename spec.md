@@ -221,7 +221,7 @@ Igual ao Vaga Aberta (6.1 de lá), trocando `rs_` por `ev_`: só Google, `google
 - Se a pessoa depois entrar com Google pelo agente usando o mesmo e-mail, as inscrições feitas pela página passam a aparecer em `minhas_inscricoes` (ligação por e-mail verificado, regra 11.9).
 
 ### 6.3 Credenciais
-Só um tipo na v1: **token do conector** (`evm_` + 32 bytes base64url, só o SHA-256 no banco), criado pelo OAuth. Pertence a um usuário; tem `escopos` e, se tiver `organizar`, uma `organizacao_id`. Não expira; revogado ao desconectar, pelo formulário de conexões, ao remover o membro (perde só o `organizar`: o guardião recusa) ou quando o papel muda. `ultimo_uso_em` atualizado no máximo 1×/min. Erros: `401 credencial_invalida`, `403 escopo_insuficiente`.
+Só um tipo na v1: **token do conector** (`evm_` + 32 bytes base64url, só o SHA-256 no banco), criado pelo OAuth. Pertence a um usuário; tem `escopos` e, se tiver `organizar`, uma `organizacao_id`. Não expira; revogado ao desconectar, pelo formulário de conexões, ao remover o membro (perde só o `organizar`: o guardião recusa). O papel não fica no token: o guardião relê vínculo e papel a cada chamada, então mudar o papel vale na chamada seguinte, sem revogar (decidido no 8.2). `ultimo_uso_em` atualizado no máximo 1×/min. Erros: `401 credencial_invalida`, `403 escopo_insuficiente`.
 
 ### 6.4 OAuth 2.1 do MCP (com CIMD)
 Base: o desenho do Vaga Aberta (`src/app/oauth/*`, `src/server/oauth/*`): metadados RFC 8414 e RFC 9728, PKCE S256 obrigatório, `authorization_code` só, cliente público (`token_endpoint_auth_methods_supported: ["none"]`).
@@ -308,7 +308,7 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 
 **`ev_oauth_codigos`** — `codigo_hash` text pk · `cliente_id` → ev_oauth_clientes · `usuario_id` · `organizacao_id` nulo (sem `organizar`) · `escopos` text[] · `code_challenge` text · `redirect_uri` text · `expira_em` (10 min) · `usado_em` nulo · `credencial_id` nulo → ev_credenciais (o token emitido na troca; código reutilizado revoga esse token, RFC 9700 §4.5; acrescentado no 8.2).
 
-**`ev_credenciais`** — `id` uuid pk · `valor_hash` text unique · `prefixo` text · `usuario_id` · `organizacao_id` nulo (sem `organizar`) · `cliente_id` → ev_oauth_clientes · `escopos` text[] · `criado_em` · `ultimo_uso_em` nulo · `revogada_em` nulo.
+**`ev_credenciais`** — `id` uuid pk · `valor_hash` text unique · `prefixo` text · `usuario_id` · `organizacao_id` nulo (sem `organizar`) · `cliente_id` → ev_oauth_clientes · `escopos` text[] · `criado_em` · `ultimo_uso_em` nulo · `revogada_em` nulo · `ui_cliente` nulo (`sim`/`nao`: o que o cliente disse no `initialize` sobre mostrar formulários; nulo = nunca disse, tratado como sem formulário; acrescentado no 8.2).
 
 **`ev_trilha`** — `id` bigint identity pk · `organizacao_id` nulo (ação só de participante) · `evento_id` nulo · `inscricao_id` nulo · `tipo` text · `ator_tipo` text (`usuario`, `agente`, `participante_link`, `sistema`) · `ator_usuario_id` nulo (sistema ou link) · `origem` text (`mcp`, `formulario`, `pagina`, `checkin_web`, `cron`, `web` — páginas de entrada, como a criação de organização no consentimento; acrescentado no 8.1) · `dados` jsonb (**sem nome, e-mail nem respostas**) · `criado_em`. Índices: (`evento_id`, `criado_em`), (`inscricao_id`).
 
@@ -343,6 +343,7 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_cria_codigo_oauth(codigo_hash, cliente, usuario, organizacao, escopos, redirect_uri, code_challenge, validade_s)` | função (8.2) | Grava o código; recusa usuário suspenso ou sem Termos (`usuario_invalido`) e `organizar` sem vínculo ativo (`membro_invalido`) |
 | `ev_fn_troca_codigo_oauth(codigo_hash, cliente, redirect_uri, challenge, token_hash, prefixo)` | função (8.2) | Confere código, cliente, `redirect_uri`, validade e PKCE numa transação e cria a credencial; código já usado revoga a credencial emitida e devolve nulo. Trilha `conector_conectado` |
 | `ev_fn_revoga_credencial(usuario, credencial)` | função (8.2) | Revoga uma conexão do próprio usuário (`nao_encontrado` se não for dele). Trilha `conector_desconectado` |
+| `ev_fn_registra_ui_cliente(credencial, ui)` | função (8.2) | Guarda o que o cliente disse no `initialize` sobre formulários (13.4) |
 | `ev_fn_conta_limite(chave, acao, janela_s, max)` | função (8.2) | Conta numa janela fixa de `ev_limites` e diz se ainda está dentro do limite |
 | `ev_fn_edita_organizacao(usuario, organizacao, nome, slug, email_contato, descricao, origem)` | função (8.2) | Só administrador (`papel_insuficiente`); `slug_em_uso`; trilha `organizacao_editada` com os campos mudados (sem valores), ator `agente` quando a origem é `mcp` |
 

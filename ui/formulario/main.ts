@@ -4,7 +4,7 @@
 // Sem rede própria: tudo passa por callServerTool (CSP connect-src 'none').
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { COPY_FORMULARIO } from "@/lib/copy";
-import { campoVisivel, valoresVisiveis, type ArquivoValor, type Campo, type Formulario, type ItemLista, type Opcao, type RespostaSalvar, type SubCampo, type Valor, type Valores } from "@/lib/formularios";
+import { campoVisivel, comValoresDeTerceiros, valoresVisiveis, type ArquivoValor, type Campo, type Formulario, type ItemLista, type Opcao, type RespostaSalvar, type SubCampo, type Valor, type Valores } from "@/lib/formularios";
 import { $, criarFormulario, el } from "../shared/app";
 import { lembrar, lerLembranca, storageDaPagina } from "../shared/memoria";
 import { errosLocais, inicial, reduzir, type Estado, type Evento } from "./state";
@@ -417,8 +417,9 @@ $<HTMLFormElement>("form").addEventListener("submit", async (ev) => {
 
 ref.app = criarFormulario(
   (r) => {
-    const form = r.structuredContent as Formulario | undefined;
-    if (!form?.campos || estado.form) return;
+    const bruto = r.structuredContent as Formulario | undefined;
+    if (!bruto?.campos || estado.form) return;
+    const form = comValoresDeTerceiros(bruto);
     const l = lerLembranca(storage, form.formulario_id);
     despachar({ tipo: "formulario", form });
     montar(form);

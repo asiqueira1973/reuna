@@ -1,11 +1,15 @@
 // /mcp — servidor MCP do Reuna (seções 4, 5.1, 6.3 e 13), stateless, no SDK v2.
 // 1) requireToken (token evm_… do conector); sem token válido, 401 com WWW-Authenticate apontando
 //    os metadados (é assim que o "Adicionar conector" acha o OAuth);
-// 2) lê o corpo uma vez para saber se o cliente mostra MCP Apps (13.4) e repassa ao SDK;
+// 2) lê o corpo uma vez para saber se o cliente mostra MCP Apps (13.4) e repassa ao SDK. Pedido
+//    que não diz (clientes de 2025 só dizem no `initialize`) usa o que a conexão guardou no
+//    `initialize`; sem nada guardado, vale "sem formulário": salvar_* e opcoes_* nunca chegam a um
+//    cliente que não confirmou que os esconde do modelo (princípio 2; 11.19);
 // 3) monta um McpServer só com as ferramentas que a conexão pode usar e responde.
 import type { NextRequest } from "next/server";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { requireToken } from "@/server/auth/credential";
+import { db } from "@/server/db/client";
 import { suporteAUi } from "@/server/mcp/client-capabilities";
 import { buildMcpServer } from "@/server/mcp/server";
 import { corsHeaders, resourceMetadataUrl } from "@/server/oauth/server";
@@ -26,7 +30,12 @@ async function handle(req: NextRequest): Promise<Response> {
     return withCors(ctx, ctx.status === 401 ? { "www-authenticate": `Bearer resource_metadata="${resourceMetadataUrl()}"` } : {});
   }
   const corpo: unknown = req.method === "POST" ? await req.clone().json().catch(() => undefined) : undefined;
-  const ui = suporteAUi(corpo);
+  const dito = suporteAUi(corpo);
+  if (dito !== "desconhecido" && (corpo as { method?: string } | undefined)?.method === "initialize" && dito !== ctx.credencial.ui_cliente) {
+    const { error } = await db().rpc("ev_fn_registra_ui_cliente", { p_credencial: ctx.credencial.id, p_ui: dito });
+    if (error) throw error;
+  }
+  const ui = dito !== "desconhecido" ? dito : (ctx.credencial.ui_cliente ?? "nao");
   const handler = createMcpHandler(() => buildMcpServer({ ...ctx, ui }));
   const authInfo = { token: "", clientId: ctx.credencial.id, scopes: ctx.escopos, extra: { ui } };
   const res = await handler.fetch(req, corpo === undefined ? { authInfo } : { authInfo, parsedBody: corpo });

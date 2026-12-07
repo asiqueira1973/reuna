@@ -42,6 +42,17 @@ describe("ferramentas por escopo e papel (5.1)", () => {
     const quem = dados(await callTool(tParticipante, "quem_sou_eu"));
     expect(quem).toMatchObject({ usuario: { email: participante.email }, escopos: ["participar"], organizacao: null });
   });
+  it("texto de terceiros vem em conteudo_de_terceiros, com o aviso na descrição (20.3)", async () => {
+    const quem = dados(await callTool(tDona, "quem_sou_eu"));
+    expect(quem.organizacao).toEqual({ slug: org.slug, papel: "administrador", conteudo_de_terceiros: { nome: expect.any(String) } });
+    const f = dados(await callTool(tDona, "abrir_formulario_organizacao"));
+    expect(f.valores).not.toHaveProperty("nome");
+    expect(f.valores).not.toHaveProperty("descricao");
+    expect(f.conteudo_de_terceiros).toEqual({ nome: expect.any(String), descricao: expect.any(String) });
+    for (const t of await listTools(tDona)) {
+      if (["quem_sou_eu", "abrir_formulario_organizacao"].includes(t.name)) expect((t as { description?: string }).description, t.name).toContain("conteudo_de_terceiros");
+    }
+  });
   it("administrador vê o formulário da organização; organizador e recepção não", async () => {
     expect(await nomes(tDona)).toContain("abrir_formulario_organizacao");
     for (const t of [tOrganizadora, tRecepcao]) expect(await nomes(t)).not.toContain("abrir_formulario_organizacao");
@@ -76,20 +87,34 @@ describe("varredura do registro (13.2 e 13.4)", () => {
         }
         const n = tools.map((x) => x.name);
         if (caps === COM_UI) expect(n.some((x) => x.startsWith("registrar_"))).toBe(false);
-        if (caps === SEM_UI) expect(n.some((x) => x.startsWith("abrir_formulario_"))).toBe(false);
+        // Sem UI, e sem dizer nada numa conexão que nunca disse: nada de formulário nem salvar_*.
+        if (caps !== COM_UI) expect(n.some((x) => /^(abrir_formulario|salvar|opcoes)_/.test(x)), n.join()).toBe(false);
         // Conexões não tem prévia: sem UI, não há caminho para o modelo revogar.
         expect(n).not.toContain("registrar_conexoes");
       }
     }
     expect(await nomes(tDona, SEM_UI)).toContain("registrar_organizacao");
-    expect(await nomes(tDona, NAO_DIZ)).toEqual(expect.arrayContaining(["abrir_formulario_organizacao", "registrar_organizacao"]));
+    expect(await nomes(tDona, NAO_DIZ)).toContain("registrar_organizacao");
+  });
+  it("cliente de 2025: vale o que ele disse no initialize da conexão", async () => {
+    const t = await createTestToken(dona, org);
+    const iniciar = (capabilities: unknown) =>
+      mcpRpc(t, "initialize", { protocolVersion: "2025-06-18", capabilities, clientInfo: { name: "teste", version: "1" } }, NAO_DIZ);
+    expect(await nomes(t, NAO_DIZ)).not.toContain("salvar_organizacao");
+    expect((await iniciar(COM_UI)).status).toBe(200);
+    expect(await nomes(t, NAO_DIZ)).toEqual(expect.arrayContaining(["abrir_formulario_organizacao", "salvar_organizacao"]));
+    expect(await nomes(t, NAO_DIZ)).not.toContain("registrar_organizacao");
+    await iniciar(SEM_UI);
+    const n = await nomes(t, NAO_DIZ);
+    expect(n).toContain("registrar_organizacao");
+    expect(n).not.toContain("salvar_organizacao");
   });
 });
 
 describe("organização pelo formulário e pela prévia (10.2 e 13.4)", () => {
   it("abrir_formulario_organizacao vem preenchido e não grava; salvar_organizacao grava com origem formulário", async () => {
     const f = dados(await callTool(tDona, "abrir_formulario_organizacao", { nome: "Clube de IA SP" }));
-    expect(f).toMatchObject({ acao: "organizacao", valores: { nome: "Clube de IA SP", slug: org.slug } });
+    expect(f).toMatchObject({ acao: "organizacao", valores: { slug: org.slug }, conteudo_de_terceiros: { nome: "Clube de IA SP" } });
     expect((await db().from("ev_organizacoes").select("nome").eq("id", org.id).single()).data!.nome).toBe("Clube de IA");
     const s = dados(await callTool(tDona, "salvar_organizacao", { nome: "Clube de IA SP", slug: org.slug, email_contato: "oi@clube.dev", __editado: true }));
     expect(s).toMatchObject({ ok: true });

@@ -15,7 +15,9 @@ export type OrganizacaoDoToken = { id: string; slug: string; nome: string; email
 
 export type ContextoToken = {
   usuario: Usuario;
-  credencial: { id: string };
+  // ui_cliente: o que o cliente desta conexão disse no `initialize` sobre mostrar formulários
+  // (13.4); nulo se nunca disse.
+  credencial: { id: string; ui_cliente: "sim" | "nao" | null };
   // Escopos efetivos: os do token, menos "organizar" se o vínculo não vale mais.
   escopos: Escopo[];
   // Só com "organizar" efetivo: a organização e o papel atual do usuário nela.
@@ -34,7 +36,7 @@ export async function resolveToken(authorization: string | null): Promise<Contex
   if (!m || !CREDENCIAL_FORMATO.test(m[1])) return null;
   const { data: c, error } = await db()
     .from("ev_credenciais")
-    .select("id, escopos, organizacao_id, ultimo_uso_em, ev_usuarios!inner(id, email, nome, termos_aceitos_em, suspenso_em)")
+    .select("id, escopos, organizacao_id, ultimo_uso_em, ui_cliente, ev_usuarios!inner(id, email, nome, termos_aceitos_em, suspenso_em)")
     .eq("valor_hash", hashToken(m[1]))
     .is("revogada_em", null)
     .maybeSingle();
@@ -68,7 +70,7 @@ export async function resolveToken(authorization: string | null): Promise<Contex
   if (!c.ultimo_uso_em || Date.now() - new Date(c.ultimo_uso_em).getTime() > ULTIMO_USO_INTERVALO_S * 1000) {
     await db().from("ev_credenciais").update({ ultimo_uso_em: new Date().toISOString() }).eq("id", c.id);
   }
-  return { usuario, credencial: { id: c.id }, escopos, organizacao, papel };
+  return { usuario, credencial: { id: c.id, ui_cliente: c.ui_cliente === "sim" || c.ui_cliente === "nao" ? c.ui_cliente : null }, escopos, organizacao, papel };
 }
 
 // requireToken (5.1): guarda das portas do MCP. Recebe: a requisição, o escopo e o papel mínimo

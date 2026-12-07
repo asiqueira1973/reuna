@@ -31,7 +31,8 @@ export function registrarQuemSouEu(server: McpServer, ctx: ToolContext): void {
   consulta(server, ctx, "quem_sou_eu", "participar", async () => ({
     usuario: { nome: ctx.usuario.nome, email: ctx.usuario.email },
     escopos: ctx.escopos,
-    organizacao: ctx.organizacao ? { nome: ctx.organizacao.nome, slug: ctx.organizacao.slug, papel: ctx.papel } : null,
+    // O nome da organização é texto de terceiros (20.3).
+    organizacao: ctx.organizacao ? { slug: ctx.organizacao.slug, papel: ctx.papel, conteudo_de_terceiros: { nome: ctx.organizacao.nome } } : null,
     pode: ctx.escopos.map((e) => COPY_MCP.podeFazer[e]),
   }));
 }

@@ -1,9 +1,10 @@
 // POST /oauth/token — 6.4: troca o código pelo token evm_…, conferindo numa transação código
 // existente, não usado, não vencido, do mesmo cliente, mesmo redirect_uri, PKCE S256, usuário
 // ativo e, com "organizar", vínculo ativo. Aceita form-urlencoded ou JSON.
-// Resposta {access_token, token_type: "Bearer", scope}.
+// Resposta {access_token, token_type: "Bearer"} (os escopos são os pedidos e aceitos; sem expires_in).
 import { COPY_OAUTH_ERROS } from "@/lib/copy";
 import { PKCE_VERIFIER_MAX, PKCE_VERIFIER_MIN } from "@/lib/limits";
+import { ipKey } from "@/server/abuse";
 import { errorCode } from "@/server/error-code";
 import { corsHeaders, exchangeCode, findClient, oauthError, oauthJson } from "@/server/oauth/server";
 
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
   if (f.grant_type !== "authorization_code") return oauthError("unsupported_grant_type", e.grantType);
   if (!f.code || !f.client_id || !f.redirect_uri || !VERIFIER.test(f.code_verifier ?? "")) return oauthError("invalid_request", e.faltando);
   try {
-    const client = await findClient(f.client_id);
+    const client = await findClient(f.client_id, ipKey(req));
     if (!client) return oauthError("invalid_client", e.cliente, 401);
     const token = await exchangeCode(f.code, client, f.redirect_uri, f.code_verifier);
     if (!token) return oauthError("invalid_grant", e.grant);

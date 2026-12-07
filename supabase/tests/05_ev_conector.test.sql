@@ -2,7 +2,7 @@
 -- token), desconectar só a própria conexão, contador anti-abuso e edição da organização.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(26);
 
 select public.ev_fn_entra_usuario('sub-ana', 'ana@teste.dev', 'Ana');
 select public.ev_fn_entra_usuario('sub-beto', 'beto@teste.dev', 'Beto');
@@ -96,6 +96,14 @@ select is((select dados from public.ev_trilha where tipo = 'organizacao_editada'
   '{"campos": ["nome", "email_contato", "descricao"]}'::jsonb, 'a trilha leva só os nomes dos campos que mudaram');
 select is((select ator_tipo || '/' || origem from public.ev_trilha where tipo = 'organizacao_editada'
            and organizacao_id = (select v from t where k = 'org')), 'agente/mcp', 'pela prévia, a trilha marca o agente');
+
+-- ev_fn_registra_ui_cliente (13.4)
+select lives_ok($$ select public.ev_fn_registra_ui_cliente((select id from public.ev_credenciais where valor_hash = 'tok3'), 'sim') $$,
+  'grava o que o cliente disse');
+select throws_ok($$ select public.ev_fn_registra_ui_cliente((select id from public.ev_credenciais where valor_hash = 'tok3'), 'talvez') $$,
+  'P0001', 'invalid_request', 'só sim ou nao');
+select throws_ok($$ update public.ev_credenciais set ui_cliente = 'x' where valor_hash = 'tok3' $$,
+  '23514', null, 'a coluna só aceita sim ou nao');
 
 select * from finish();
 rollback;

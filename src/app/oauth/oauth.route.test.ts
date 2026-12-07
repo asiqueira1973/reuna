@@ -117,7 +117,7 @@ describe("consentimento e troca (6.4)", () => {
   it("organizar com a organização escolhida: quem_sou_eu traz a organização e o papel", async () => {
     const t = await conectar(dona, { escopo: "organizar", organizacao: org.slug });
     const quem = await callTool(t, "quem_sou_eu");
-    expect(quem.structuredContent).toMatchObject({ escopos: ["participar", "organizar"], organizacao: { slug: org.slug, nome: "Clube de IA", papel: "administrador" } });
+    expect(quem.structuredContent).toMatchObject({ escopos: ["participar", "organizar"], organizacao: { slug: org.slug, papel: "administrador", conteudo_de_terceiros: { nome: "Clube de IA" } } });
     const { data } = await db().from("ev_trilha").select("tipo, ator_usuario_id, dados").eq("organizacao_id", org.id).eq("tipo", "conector_conectado");
     expect(data!.length).toBe(1);
     expect(JSON.stringify(data)).not.toContain("@");
@@ -204,7 +204,7 @@ describe("CIMD de ponta a ponta (6.4)", () => {
 
   it("documento válido: o cliente entra no cache e conclui o fluxo até o /mcp", async () => {
     // O DNS do teste resolve para um IP público (93.184.216.34).
-    const client = await resolveCimdClient(URL_DOC, { buscar, resolver: resolverCom("93.184.216.34") });
+    const client = await resolveCimdClient(URL_DOC, `ip:teste-${randomUUID()}`, { buscar, resolver: resolverCom("93.184.216.34") });
     expect(client).toMatchObject({ client_id: URL_DOC, tipo: "cimd", nome: "Cliente CIMD", redirect_uris: [CB] });
     trackClient(client!.id);
     const { data } = await db().from("ev_oauth_clientes").select("buscado_em, cache_ate").eq("id", client!.id).single();
@@ -218,8 +218,17 @@ describe("CIMD de ponta a ponta (6.4)", () => {
     const res = await consentir(outra, pedido(pkce().challenge, {}, URL_DOC, "https://outro.cliente.test/cb"));
     expect(res.status).toBe(400);
   });
+  it("buscas de documento CIMD: até 20 por IP por hora (a busca pode vir antes do login)", async () => {
+    const chave = `ip:teste-${randomUUID()}`;
+    for (let i = 0; i < 20; i++) expect(await resolveCimdClient(`https://x${i}.cliente.test/c.json`, chave, { buscar, resolver: resolverCom("10.0.0.7") })).toBeNull();
+    const novo = `https://novo-${randomUUID().slice(0, 8)}.cliente.test/c.json`;
+    let buscou = false;
+    const espiao: Buscar = (url, lookup, signal) => ((buscou = true), buscar(url, lookup, signal));
+    expect(await resolveCimdClient(novo, chave, { buscar: espiao, resolver: resolverCom("93.184.216.34") })).toBeNull();
+    expect(buscou).toBe(false);
+  });
   it("cliente CIMD que resolve para IP privado não entra", async () => {
     const outraUrl = "https://interno.cliente.test/client.json";
-    expect(await resolveCimdClient(outraUrl, { buscar, resolver: resolverCom("10.0.0.7") })).toBeNull();
+    expect(await resolveCimdClient(outraUrl, `ip:teste-${randomUUID()}`, { buscar, resolver: resolverCom("10.0.0.7") })).toBeNull();
   });
 });

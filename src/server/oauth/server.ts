@@ -6,8 +6,9 @@
 // Os endereços vêm sempre de NEXT_PUBLIC_SITE_URL, nunca do Host da requisição.
 import "server-only";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { OAUTH_CLIENTE_NOME_MAX, OAUTH_CODIGO_SEGUNDOS, OAUTH_REDIRECT_URIS_MAX, type Escopo } from "@/lib/limits";
+import { CIMD_BUSCAS_POR_IP_HORA, OAUTH_CLIENTE_NOME_MAX, OAUTH_CODIGO_SEGUNDOS, OAUTH_REDIRECT_URIS_MAX, type Escopo } from "@/lib/limits";
 import { generateCredential, hashToken } from "@/server/auth/tokens";
+import { withinLimit } from "@/server/abuse";
 import { db } from "@/server/db/client";
 import { fetchClientMetadata, isCimdClientId } from "./cimd";
 
@@ -57,12 +58,18 @@ export async function registerClient(nome: string, uris: string[]): Promise<OAut
 }
 
 // Cliente CIMD: usa o cache enquanto vale; senão busca o documento e atualiza o cache (6.4).
-// Recebe: a URL e, nos testes, o transporte e o resolvedor de DNS. Devolve: o cliente ou null (documento inválido).
-export async function resolveCimdClient(clientId: string, deps: Parameters<typeof fetchClientMetadata>[1] = {}): Promise<OAuthClient | null> {
+// A busca (cache vencido ou cliente novo) conta no limite por IP: pode acontecer antes do login.
+// Recebe: a URL, a chave de limite de quem pediu e, nos testes, o transporte e o resolvedor de DNS.
+// Devolve: o cliente ou null (documento inválido ou limite excedido).
+export async function resolveCimdClient(clientId: string, chaveLimite: string, deps: Parameters<typeof fetchClientMetadata>[1] = {}): Promise<OAuthClient | null> {
   const { data: cache, error } = await db().from("ev_oauth_clientes").select(`${CAMPOS}, cache_ate`).eq("client_id", clientId).eq("tipo", "cimd").maybeSingle();
   if (error) throw error;
   if (cache && new Date(cache.cache_ate!).getTime() > Date.now()) {
     return { id: cache.id, client_id: cache.client_id, tipo: cache.tipo, nome: cache.nome, redirect_uris: cache.redirect_uris };
+  }
+  if (!(await withinLimit(chaveLimite, "cimd_busca", 3600, CIMD_BUSCAS_POR_IP_HORA))) {
+    console.warn("cimd_recusado", "limite_excedido");
+    return null;
   }
   let doc;
   try {
@@ -85,10 +92,12 @@ export async function resolveCimdClient(clientId: string, deps: Parameters<typeo
   return data;
 }
 
-// Busca um cliente pelo client_id: URL https com caminho é CIMD; uuid é DCR. Devolve: o cliente ou null.
-export async function findClient(clientId: string | null | undefined): Promise<OAuthClient | null> {
+// Busca um cliente pelo client_id: URL https com caminho é CIMD; uuid é DCR. Recebe também a chave
+// de limite de quem pediu (ipKey), usada só se for preciso buscar um documento CIMD.
+// Devolve: o cliente ou null.
+export async function findClient(clientId: string | null | undefined, chaveLimite: string): Promise<OAuthClient | null> {
   if (!clientId) return null;
-  if (isCimdClientId(clientId)) return resolveCimdClient(clientId);
+  if (isCimdClientId(clientId)) return resolveCimdClient(clientId, chaveLimite);
   if (!/^[0-9a-f-]{36}$/.test(clientId)) return null;
   const { data } = await db().from("ev_oauth_clientes").select(CAMPOS).eq("client_id", clientId).eq("tipo", "dcr").maybeSingle();
   return data;

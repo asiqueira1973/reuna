@@ -12,8 +12,8 @@ export type AuthorizeCheck = { ok: true; req: AuthorizeRequest } | { ok: false; 
 export const AUTHORIZE_PARAMS = ["response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "scope", "resource"] as const;
 
 // Confere os parâmetros. Devolve: o pedido válido ou o código do erro.
-export async function checkAuthorizeParams(p: Record<string, string | undefined>): Promise<AuthorizeCheck> {
-  const client = await findClient(p.client_id);
+export async function checkAuthorizeParams(p: Record<string, string | undefined>, chaveLimite: string): Promise<AuthorizeCheck> {
+  const client = await findClient(p.client_id, chaveLimite);
   const redirectUri = p.redirect_uri ?? "";
   if (!client || !client.redirect_uris.includes(redirectUri)) return { ok: false, error: "invalid_request" };
   if (p.response_type !== "code") return { ok: false, error: "unsupported_response_type" };

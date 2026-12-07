@@ -36,14 +36,14 @@ isOneToOne: false
                   ]
                 },"ev_credenciais": {
                   Row: {
-                    "cliente_id": string,"criado_em": string,"escopos": (string)[],"id": string,"organizacao_id": string | null,"prefixo": string,"revogada_em": string | null,"ultimo_uso_em": string | null,"usuario_id": string,"valor_hash": string
+                    "cliente_id": string,"criado_em": string,"escopos": (string)[],"id": string,"organizacao_id": string | null,"prefixo": string,"revogada_em": string | null,"ui_cliente": string | null,"ultimo_uso_em": string | null,"usuario_id": string,"valor_hash": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cliente_id": string,"criado_em"?: string,"escopos": (string)[],"id"?: string,"organizacao_id"?: string | null,"prefixo": string,"revogada_em"?: string | null,"ultimo_uso_em"?: string | null,"usuario_id": string,"valor_hash": string
+                    "cliente_id": string,"criado_em"?: string,"escopos": (string)[],"id"?: string,"organizacao_id"?: string | null,"prefixo": string,"revogada_em"?: string | null,"ui_cliente"?: string | null,"ultimo_uso_em"?: string | null,"usuario_id": string,"valor_hash": string
                   }
                   Update: {
-                    "cliente_id"?: string,"criado_em"?: string,"escopos"?: (string)[],"id"?: string,"organizacao_id"?: string | null,"prefixo"?: string,"revogada_em"?: string | null,"ultimo_uso_em"?: string | null,"usuario_id"?: string,"valor_hash"?: string
+                    "cliente_id"?: string,"criado_em"?: string,"escopos"?: (string)[],"id"?: string,"organizacao_id"?: string | null,"prefixo"?: string,"revogada_em"?: string | null,"ui_cliente"?: string | null,"ultimo_uso_em"?: string | null,"usuario_id"?: string,"valor_hash"?: string
                   }
                   Relationships: [
                     {
@@ -229,6 +229,9 @@ isOneToOne: false
                            },
 "ev_fn_registra_trilha":
 { Args: { "p_ator_tipo": string,"p_ator_usuario": string,"p_dados"?: Json,"p_evento": string,"p_inscricao": string,"p_organizacao": string,"p_origem": string,"p_tipo": string }; Returns: number
+                           },
+"ev_fn_registra_ui_cliente":
+{ Args: { "p_credencial": string,"p_ui": string }; Returns: undefined
                            },
 "ev_fn_revoga_credencial":
 { Args: { "p_credencial": string,"p_usuario": string }; Returns: undefined

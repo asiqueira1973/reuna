@@ -7,9 +7,11 @@
 // Formulários HTML simples (POST + 303): funciona sem JavaScript.
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { COPY_OAUTH, NOME_PRODUTO, mensagemDeErro } from "@/lib/copy";
 import { ORGANIZACAO_NOME_MAX } from "@/lib/limits";
+import { ipKey } from "@/server/abuse";
 import { getCurrentUser } from "@/server/auth/require-usuario";
 import { AUTHORIZE_PARAMS, checkAuthorizeParams, clientDomain, redirectHost } from "@/server/oauth/authorize";
 import { listOrganizationsForUser } from "@/server/org/organizations";
@@ -29,7 +31,7 @@ async function Consent({ searchParams }: Props) {
   const sp = await searchParams;
   const p = Object.fromEntries(AUTHORIZE_PARAMS.map((k) => [k, typeof sp[k] === "string" ? (sp[k] as string) : undefined]));
   const erro = typeof sp.erro === "string" ? mensagemDeErro(sp.erro) : null;
-  const check = await checkAuthorizeParams(p);
+  const check = await checkAuthorizeParams(p, ipKey(await headers()));
   const c = COPY_OAUTH;
   if (!check.ok) {
     return (
