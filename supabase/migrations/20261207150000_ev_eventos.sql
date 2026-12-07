@@ -130,6 +130,21 @@ language sql stable set search_path = '' as $$
      and (situacao = 'confirmada' or (situacao = 'pendente_email' and segura_vaga))
 $$;
 
+-- Contagens por evento da organização (listar_eventos e resumo, 13.3).
+create function public.ev_fn_resumo_eventos(p_organizacao uuid)
+returns table (evento_id uuid, confirmadas integer, espera integer, pendentes integer, checkins integer, ocupadas integer)
+language sql stable set search_path = '' as $$
+  select e.id,
+         (count(*) filter (where i.situacao = 'confirmada'))::integer,
+         (count(*) filter (where i.situacao = 'lista_espera'))::integer,
+         (count(*) filter (where i.situacao = 'pendente_email'))::integer,
+         (count(*) filter (where i.checkin_em is not null and i.situacao = 'confirmada'))::integer,
+         (count(*) filter (where i.situacao = 'confirmada' or (i.situacao = 'pendente_email' and i.segura_vaga)))::integer
+    from public.ev_eventos e left join public.ev_inscricoes i on i.evento_id = e.id
+   where e.organizacao_id = p_organizacao
+   group by e.id
+$$;
+
 -- Confere que o usuário é membro ativo com papel organizador ou administrador da organização ativa.
 create function public.ev_fn_exige_organizador(p_usuario uuid, p_organizacao uuid) returns void
 language plpgsql set search_path = '' as $$

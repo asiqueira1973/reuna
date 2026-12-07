@@ -59,3 +59,28 @@ export const CONVITES_PENDENTES_MAX = 20;
 // E-mail (fila ev_notificacoes): tempo do Resend e tentativas antes de desistir.
 export const EMAIL_TIMEOUT_MS = 10_000;
 export const NOTIFICACAO_TENTATIVAS = 5;
+
+// Eventos (8.4; 7.3, 11.2, 11.25).
+export const EVENTO_SLUG = /^[a-z0-9-]{3,60}$/;
+export const EVENTO_TITULO_MIN = 3;
+export const EVENTO_TITULO_MAX = 120;
+export const EVENTO_DESCRICAO_MAX = 10_000;
+export const EVENTO_CAPACIDADE_MAX = 10_000;
+export const EVENTO_DURACAO_MAX_MS = 3 * 24 * 3600 * 1000; // fim ≤ início + 3 dias
+export const EVENTO_LOCAL_MAX = 120;
+export const EVENTO_ENDERECO_MAX = 200;
+export const EVENTO_CIDADE_MAX = 80;
+export const EVENTO_LINK_MAX = 500;
+export const PERGUNTAS_MAX = 5;
+export const PERGUNTA_TEXTO_MAX = 200;
+export const PERGUNTA_OPCOES_MIN = 2;
+export const PERGUNTA_OPCOES_MAX = 10;
+export const PERGUNTA_OPCAO_MAX = 80;
+export const EVENTO_CACHE_S = 60; // /e/{slug}: cache de 60 s com revalidação ao salvar (17)
+export const FUSO_PADRAO = "America/Sao_Paulo";
+export const FORMATOS = ["presencial", "online"] as const;
+export const VISIBILIDADES = ["nao_listado", "publico"] as const;
+export const TIPOS_PERGUNTA = ["texto_curto", "escolha_unica", "sim_nao"] as const;
+export const UFS = ["AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"] as const;
+// Fusos do Brasil oferecidos no formulário (o rótulo está em copy.ts).
+export const FUSOS = ["America/Sao_Paulo", "America/Manaus", "America/Cuiaba", "America/Rio_Branco", "America/Noronha"] as const;

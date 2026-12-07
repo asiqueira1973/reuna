@@ -37,7 +37,7 @@ const STATUS: Record<string, number> = {
 
 // Erro de campos do formulário (13.2): cada campo com o código da copy.
 export class CamposInvalidos extends Error {
-  constructor(public campos: { campo: string; codigo: string }[]) {
+  constructor(public campos: { campo: string; codigo: string; mensagem?: string }[]) {
     super("campos_invalidos");
   }
 }

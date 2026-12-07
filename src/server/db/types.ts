@@ -393,6 +393,11 @@ isOneToOne: false
 "ev_fn_remove_membro":
 { Args: { "p_membro": string,"p_organizacao": string,"p_usuario": string }; Returns: undefined
                            },
+"ev_fn_resumo_eventos":
+{ Args: { "p_organizacao": string }; Returns: {
+              "checkins": number,"confirmadas": number,"espera": number,"evento_id": string,"ocupadas": number,"pendentes": number
+            }[]
+                           },
 "ev_fn_revoga_credencial":
 { Args: { "p_credencial": string,"p_usuario": string }; Returns: undefined
                            },

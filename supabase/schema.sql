@@ -556,6 +556,25 @@ end $$;
 ALTER FUNCTION "public"."ev_fn_remove_membro"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ev_fn_resumo_eventos"("p_organizacao" "uuid") RETURNS TABLE("evento_id" "uuid", "confirmadas" integer, "espera" integer, "pendentes" integer, "checkins" integer, "ocupadas" integer)
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO ''
+    AS $$
+  select e.id,
+         (count(*) filter (where i.situacao = 'confirmada'))::integer,
+         (count(*) filter (where i.situacao = 'lista_espera'))::integer,
+         (count(*) filter (where i.situacao = 'pendente_email'))::integer,
+         (count(*) filter (where i.checkin_em is not null and i.situacao = 'confirmada'))::integer,
+         (count(*) filter (where i.situacao = 'confirmada' or (i.situacao = 'pendente_email' and i.segura_vaga)))::integer
+    from public.ev_eventos e left join public.ev_inscricoes i on i.evento_id = e.id
+   where e.organizacao_id = p_organizacao
+   group by e.id
+$$;
+
+
+ALTER FUNCTION "public"."ev_fn_resumo_eventos"("p_organizacao" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_fn_revoga_credencial"("p_usuario" "uuid", "p_credencial" "uuid") RETURNS "void"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -1590,6 +1609,11 @@ GRANT ALL ON FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid"
 
 REVOKE ALL ON FUNCTION "public"."ev_fn_remove_membro"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_remove_membro"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_resumo_eventos"("p_organizacao" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_resumo_eventos"("p_organizacao" "uuid") TO "service_role";
 
 
 
