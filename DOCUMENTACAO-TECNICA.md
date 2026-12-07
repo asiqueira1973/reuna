@@ -2,10 +2,10 @@
 
 Descreve o sistema como está (spec seção 19). Atualizada no mesmo commit de cada mudança.
 
-## Estado: épico 8.4 (eventos e página pública)
+## Estado: épico 8.5 (inscrição pelo agente, capacidade e lista de espera)
 
 ### 1. Modelo de dados
-Migration `supabase/migrations/20261206230000_ev_fundacao.sql`; espelho em `supabase/schema.sql`. Aplicada no Producao 01 em 07/12/2026 (`apply_migration`, nome `ev_fundacao`). 8.2: `20261207120000_ev_conector.sql` e `20261207130000_ev_conector_ui.sql` (aplicadas no Producao 01 em 07/12/2026). 8.3: `20261207140000_ev_equipe.sql` (aplicada no Producao 01 em 07/12/2026). 8.4: `20261207150000_ev_eventos.sql` e `20261207160000_ev_evento_completo.sql` (aplicadas no Producao 01 em 07/12/2026).
+Migration `supabase/migrations/20261206230000_ev_fundacao.sql`; espelho em `supabase/schema.sql`. Aplicada no Producao 01 em 07/12/2026 (`apply_migration`, nome `ev_fundacao`). 8.2: `20261207120000_ev_conector.sql` e `20261207130000_ev_conector_ui.sql` (aplicadas no Producao 01 em 07/12/2026). 8.3: `20261207140000_ev_equipe.sql` (aplicada no Producao 01 em 07/12/2026). 8.4: `20261207150000_ev_eventos.sql` e `20261207160000_ev_evento_completo.sql` (aplicadas no Producao 01 em 07/12/2026). 8.5: `20261207170000_ev_inscricoes_fn.sql` (ainda não aplicada no Producao 01).
 
 | Tabela | Para quê |
 |---|---|
@@ -20,7 +20,7 @@ Migration `supabase/migrations/20261206230000_ev_fundacao.sql`; espelho em `supa
 | `ev_oauth_codigos` | código de autorização (só o hash), 10 min, PKCE; `credencial_id` liga ao token emitido |
 | `ev_eventos` | evento: `slug` global, título, descrição (markdown simples), formato, local ou link, início/fim (≤ 3 dias), `fuso`, capacidade, lista de espera, período de inscrição, `visibilidade` (nao_listado/publico), `situacao` (rascunho/publicado/cancelado/encerrado), `busca` (tsvector) |
 | `ev_perguntas` | até 5 perguntas ativas por evento (`ordem` única entre as ativas); `arquivada_em` quando mudou tipo/opções com respostas |
-| `ev_inscricoes` / `ev_respostas` | modelo da 7.3 (funções de inscrição no 8.5); já contam nas vagas ocupadas |
+| `ev_inscricoes` / `ev_respostas` | inscrição (situação, posição na espera, hash do ingresso, origem) e respostas; uma ativa por e-mail e evento (`ev_inscricoes_ativa`); a situação só muda pelas funções |
 | `ev_credenciais` | conexões do conector: token `evm_` (só o sha256), escopos, organização (com `organizar`), `ui_cliente` (o que o cliente disse no `initialize`), `revogada_em` |
 
 ### 2. Relacionamentos
@@ -49,6 +49,14 @@ Migration `supabase/migrations/20261206230000_ev_fundacao.sql`; espelho em `supa
 | `ev_fn_exige_organizador` | guarda das funções de evento: `papel_insuficiente` |
 | `ev_fn_salva_evento` | cria rascunho ou edita, com as perguntas (11.25); `slug_evento_em_uso`, `perguntas_demais`, `evento_fechado`, `capacidade_abaixo` (DETAIL = ocupadas), `evento_incompleto` (publicado que ficaria sem descrição, local ou link); trilha `evento_criado`/`evento_editado` |
 | `ev_fn_publica_evento` / `ev_fn_despublica_evento` | `evento_nao_rascunho`, `evento_incompleto` (DETAIL = o que falta) / `evento_nao_publicado`, `evento_com_inscricoes`; trilha `evento_publicado`/`evento_despublicado` |
+| `ev_fn_novo_token` | token do ingresso: 32 bytes em base64url (43 caracteres) e o SHA-256 em hex, como `hashToken` |
+| `ev_fn_inscrever` | trava o evento; `evento_indisponivel`, `inscricoes_ainda_fechadas`, `inscricoes_encerradas`, `resposta_obrigatoria`/`resposta_invalida` (DETAIL = ordem da pergunta), `esgotado`; mesmo e-mail ativo devolve a existente (`nova = false`); com vaga, `confirmada` com token; sem, `lista_espera` na próxima posição; com hash de e-mail, `pendente_email` (usado no 8.6); trilha `inscricao_criada` |
+| `ev_fn_cancelar_inscricao` | trava evento e inscrição; participante só a própria (`nao_encontrado`) e só antes do fim, ou depois do início sem check-in (`cancelamento_encerrado`); organização exige organizador; `inscricao_inativa`; promove na mesma transação e devolve os promovidos com o token; trilha `inscricao_cancelada` |
+| `ev_fn_promove_espera` | com o evento travado, promove a menor posição enquanto houver vaga; trilha `inscricao_promovida` (ator `sistema`) |
+| `ev_fn_preenche_vagas` | depois de aumentar a capacidade de um publicado (11.18): exige organizador e promove |
+| `ev_fn_expirar_pendentes` | pendente vencida vira `expirada` e promove (para a faxina do 8.10 e a página do 8.6) |
+| `ev_fn_vincula_inscricoes` | liga ao usuário as inscrições sem dono com o mesmo e-mail (11.9); chamada no login e em `minhas_inscricoes` |
+| `ev_tg_situacao_inscricao` | recusa mudar `situacao` fora das funções (`situacao_protegida`); as funções ligam `ev.via_funcao` só em volta do próprio update |
 | `ev_tg_ultimo_administrador` | `ultimo_administrador` ao rebaixar ou remover o único administrador ativo, com trava |
 
 Toda `ev_*`: RLS ligada, nenhuma política, nada para `anon` e `authenticated`; funções só para `service_role`, `SECURITY INVOKER`, `search_path` vazio (teste `01_ev_rls`).
@@ -59,7 +67,7 @@ Toda `ev_*`: RLS ligada, nenhuma política, nada para `anon` e `authenticated`; 
 | `/` | nenhuma |
 | `/entrar` | lê `ev_usuarios` (quem está logado) |
 | `GET /api/auth/google` | nenhuma (cookie `ev_oauth_google`) |
-| `GET /api/auth/google/callback` | `ev_usuarios` por `ev_fn_entra_usuario` |
+| `GET /api/auth/google/callback` | `ev_usuarios` por `ev_fn_entra_usuario`; `ev_inscricoes.usuario_id` por `ev_fn_vincula_inscricoes` |
 | `POST /sair` | nenhuma (apaga `ev_sessao`) |
 | `/.well-known/oauth-authorization-server` e `/oauth-protected-resource` | nenhuma |
 | `POST /oauth/registrar` | `ev_limites`, `ev_oauth_clientes` |
@@ -81,7 +89,7 @@ Toda `ev_*`: RLS ligada, nenhuma política, nada para `anon` e `authenticated`; 
 - **Sair:** `POST /sair` com `Origin` do site apaga a sessão.
 - **Criar organização** (`src/server/org/organizations.ts`, usada no 8.2): zod `NovaOrganizacao` → `ev_fn_cria_organizacao` com limite 3, ou sem limite para `CRIACAO_ORG_EMAILS`.
 - **Conectar (OAuth 2.1):** o cliente acha `/.well-known/*` pelo 401 do `/mcp`; registra-se pelo DCR (20 por IP por hora) ou usa CIMD (até 20 buscas por IP por hora; `src/server/oauth/cimd.ts`: só https/443, sem IP literal, `lookup` próprio que recusa IP não público depois de resolver, 3 s, 16 KB, sem redirect, cache pelo `Cache-Control` até 24 h). `/oauth/autorizar` mostra o domínio do cliente, pede Termos na primeira vez, escopo `participar` fixo e `organizar` opcional com a organização escolhida ou criada ali. Pedido inválido mostra erro e nunca redireciona. `/oauth/token` troca com PKCE S256 e devolve `evm_…` sem validade (vale até ser revogado).
-- **`/mcp`** (`src/app/mcp/route.ts`): `requireToken` (`src/server/auth/credential.ts`) relê usuário e vínculo a cada chamada (sem vínculo ativo, `organizar` cai); o servidor é montado por requisição só com as ferramentas permitidas (`src/server/mcp/server.ts`). Ferramentas: `quem_sou_eu`, `listar_equipe` (organizador), `listar_eventos` (recepção); formulários `evento`, `publicar_evento` e `despublicar_evento` (organizador; com prévia), `conexoes` (qualquer usuário; revoga as próprias conexões; sem prévia), `organizacao` (administrador; com prévia) e `equipe` (administrador; sem prévia).
+- **`/mcp`** (`src/app/mcp/route.ts`): `requireToken` (`src/server/auth/credential.ts`) relê usuário e vínculo a cada chamada (sem vínculo ativo, `organizar` cai); o servidor é montado por requisição só com as ferramentas permitidas (`src/server/mcp/server.ts`). Ferramentas: `quem_sou_eu`, `buscar_eventos`, `ver_evento`, `minhas_inscricoes` (participante), `listar_equipe` (organizador), `listar_eventos` (recepção); formulários `inscricao` e `cancelar_inscricao` (participante; com prévia), `evento`, `publicar_evento` e `despublicar_evento` (organizador; com prévia), `conexoes` (qualquer usuário; revoga as próprias conexões; sem prévia), `organizacao` (administrador; com prévia) e `equipe` (administrador; sem prévia).
 - **Suporte a formulário (13.4):** cada pedido diz `sim`/`nao` pelas capacidades; pedido que não diz usa o que a conexão guardou no `initialize`; sem nada guardado, `nao`.
 - **Texto de terceiros (20.3):** nome e descrição da organização saem em `conteudo_de_terceiros` (`quem_sou_eu` e `abrir_formulario_organizacao`, que o formulário junta aos valores), com aviso na descrição da ferramenta.
 - **Formulários** (`src/server/mcp/forms/registrar.ts`): `abrir_formulario_*` (modelo, não grava) → `opcoes_*` e `salvar_*` (só o app; `salvar_*` valida com o zod da definição e devolve erro por campo). Cliente sem MCP Apps ganha `registrar_*` (só quando a definição tem prévia): 1ª chamada devolve a prévia e um token HMAC ligado à conexão, à ação e aos dados; a 2ª, com `confirmar: true` e o mesmo token, grava como `agente`/`mcp`.
@@ -90,6 +98,9 @@ Toda `ev_*`: RLS ligada, nenhuma política, nada para `anon` e `authenticated`; 
 - **Fila de e-mail** (`src/server/email/`): `enqueue` grava em `ev_notificacoes` (upsert que ignora chave repetida) e envia depois da resposta (`after`); `deliver` marca `enviada` e apaga o corpo, ou `falhou` com só o código; na 5ª falha também apaga o corpo e desiste. Driver: Resend com `RESEND_API_KEY`; sem ela, fora de produção, `.caixa-de-saida-local/`; em produção sem chave, falha. A retentativa pela faxina entra no 8.10.
 - **Eventos** (`src/server/events/`; formulários `src/server/mcp/forms/evento` e `publicacao`): `schema.ts` valida data e hora separadas no fuso do evento (`src/lib/datas.ts`), período de inscrição e perguntas; `events.ts` grava pelas funções do banco (o evento pode ser apontado por id ou slug), mantém as perguntas quando o agente não manda a lista, transforma `capacidade_abaixo` na frase da 15.2 com o número e `evento_incompleto` na lista do checklist, e revalida as etiquetas da página, da organização e do sitemap. `listar_eventos` traz contagens (a recepção vê só publicados e encerrados, seção 5) e o título em `conteudo_de_terceiros`. Prévias sem UI: `registrar_evento`, `registrar_publicar_evento`, `registrar_despublicar_evento`.
 - **Página do evento** (`src/app/e/[slug]`): rascunho e inexistente dão 404; não listado e cancelado têm `noindex`; Schema.org `Event` em JSON-LD (com `<` escapado, sem o link online); o botão "Inscrever-se" (ou "Entrar na lista de espera") leva ao trecho "Como se inscrever" até o formulário do 8.6; cancelado, encerrado, fechado, ainda não aberto e esgotado mostram aviso. Descrição em markdown simples renderizado como React (`src/lib/markdown.tsx`).
+- **Inscrições** (`src/server/registrations/`; formulários `src/server/mcp/forms/inscricao`): `register` acha o evento (slug, link ou id; não listado só por slug ou link), aplica o limite de 5 por minuto e 20 por dia por usuário (`ev_limites`, ação `inscricao_minuto`/`inscricao_dia`), chama `ev_fn_inscrever` com o e-mail da conta (nunca um parâmetro) e manda a confirmação com o link `/i/{token}` (a página chega no 8.6) ou o aviso de espera com a posição. As respostas vão nos campos fixos `resposta_1` a `resposta_5`, na ordem das perguntas ativas; o rótulo é o texto da pergunta, que também sai em `conteudo_de_terceiros`. Consentimento obrigatório (`consentimento: true`). `cancelRegistration` só acha inscrição do próprio usuário (a de outro dá `inscricao_invalida`), cancela e manda o e-mail de cancelamento e o de promoção a quem subiu. `searchEvents`: publicado + público + fim futuro, texto sem acento na coluna `busca` (websearch, português), cidade, UF, formato, intervalo de datas (horário de Brasília), 20 por página com `proxima_pagina`.
+- **Evento publicado editado** (`afterPublishedEdit` em `src/server/registrations/notify.ts`, chamado por `saveEvent`): mudou data, horário, fuso, formato, local ou link → e-mail "O evento mudou" a todos os ativos (chave `evento_alterado:{inscricao}:{atualizado_em}`); capacidade maior → `ev_fn_preenche_vagas` e e-mail de promoção.
+- **E-mails de inscrição** (`src/server/email/templates.ts`): confirmação, espera, promoção, cancelamento e evento alterado, com data por extenso (fuso quando não é o de Brasília) e local ou "Online"; remetente "{organização} via Reuna", resposta para o contato da organização; chaves com um pedaço do hash do token, para que ingresso novo gere e-mail novo.
 - Guardião web: `requireUsuario()` e `getCurrentUser()` em `src/server/auth/require-usuario.ts`.
 
 ### 6. Divergências em relação ao spec
@@ -100,6 +111,7 @@ Toda `ev_*`: RLS ligada, nenhuma política, nada para `anon` e `authenticated`; 
 - Alerta ao `ADMIN_EMAIL` em `email_em_uso` fica para o 8.10 (a fila já existe).
 - Corpo do e-mail apagado ao enviar, não em 30 dias; `corpo_texto`, `remetente_nome` e `reply_to` acrescentados (spec 7.3 atualizada).
 - `listar_equipe` entra no 8.3.
+- 8.5: as funções rodam como `service_role` (`SECURITY INVOKER`, como todas), não `security definer` como a 7.5 dizia; continua só o servidor chamando. O token do ingresso nasce no banco (`ev_fn_novo_token`), para que o promovido dentro da transação já tenha ingresso. `ev_fn_inscrever` não roda `ev_fn_expirar_pendentes` no começo, como a 7.5 previa: pelo agente nunca nasce pendente; entra com a página (8.6), junto do e-mail aos promovidos por expiração. Assinaturas com a origem da trilha (`p_trilha_origem`) e `ev_fn_preenche_vagas`/`ev_fn_novo_token`/`ev_fn_promove_espera`/`ev_fn_vincula_inscricoes` acrescentadas (spec 7.5 atualizada). O `.ics` na confirmação fica para o 8.6, com a página `/i`.
 - 8.4: `ev_inscricoes` e `ev_respostas` criadas já no 8.4 (as vagas dependem delas); prévias com o nome de cada formulário (`registrar_publicar_evento`, não `registrar_publicacao`); data e hora em campos separados; `listar_eventos` entra no 8.4; aviso de mudança aos inscritos (11.17) e promoção da espera ao aumentar a capacidade ficam para o 8.5. A descrição usa um renderizador próprio de markdown para React (lista fechada mais estrita que o `sanitize-html` da 20.3: nada de HTML cru). O guardião `requireEventoPublicado` da 5.1 entra com a inscrição pela página (8.6); a leitura de `/e` usa `getPublicEvent`, que filtra igual.
 
 ## Guardrails (seção 18.1 e Anexo B)
