@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ pessoas });
     }
     if (d.acao === "desfazer") {
-      const nome = await undoCheckIn(usuario.id, d.inscricao, "checkin_web");
+      const nome = await undoCheckIn(usuario.id, e.id, d.inscricao, "checkin_web");
       return Response.json({ resultado: "desfeito", mensagem: COPY_CHECKIN.desfeito(nome) });
     }
     const r = d.acao === "codigo" ? await checkInByCode(usuario.id, e.id, d.codigo, "checkin_web") : await checkInById(usuario.id, e.id, d.inscricao, "checkin_web");

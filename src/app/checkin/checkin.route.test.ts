@@ -6,7 +6,7 @@
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import nextConfig from "../../../next.config";
-import { COPY_CHECKIN } from "@/lib/copy";
+import { COPY_CHECKIN, ERROS } from "@/lib/copy";
 import { noFuso } from "@/lib/datas";
 import { db } from "@/server/db/client";
 import { setMailerForTests, type EmailMessage } from "@/server/email/mailer";
@@ -27,7 +27,7 @@ const tokenDoEmail = (para: string) => enviados.filter((m) => m.to === para).at(
 let dona: TestUser, rec: TestUser, fora: TestUser, ana: TestUser, bia: TestUser, caio: TestUser;
 let org: TestOrganization;
 let tDona: string, tRec: string, tAna: string, tBia: string, tCaio: string;
-let eventoA = "", eventoB = "";
+let eventoA = "", eventoB = "", tokenBiaA = "";
 
 const formularioEvento = (slug: string, capacidade: string) => ({
   titulo: `Porta ${slug}`, slug, descricao: "Encontro.", formato: "presencial", local_nome: "Sala 3", cidade: "Curitiba", uf: "PR",
@@ -67,6 +67,7 @@ beforeAll(async () => {
   eventoB = await criaEvento(slugB, "5");
   await inscreve(tAna, slugA, `Ana Souza ${sufixo}`);
   await inscreve(tBia, slugA, `Ana Lima ${sufixo}`); // confirmada; mesmo primeiro nome
+  tokenBiaA = tokenDoEmail(bia.email);
   await inscreve(tCaio, slugA, `Caio ${sufixo}`); // espera
   await inscreve(tCaio, slugB, `Caio ${sufixo}`);
 });
@@ -122,11 +123,14 @@ describe("registrar_checkin e desfazer_checkin (11.12, 11.26)", () => {
     const codigo = `EV1:${tokenDoEmail(ana.email)}`;
     const r1 = await callTool(tRec, "registrar_checkin", { evento: slugA, codigo });
     expect(r1.isError).toBeFalsy();
-    expect(r1.content[0].text).toBe(COPY_CHECKIN.resultado.ok(`Ana Souza ${sufixo}`));
+    expect(r1.content[0].text).toBe(COPY_CHECKIN.modelo.ok);
+    expect(r1.content[0].text).not.toContain("Ana");
+    expect((dados(r1).conteudo_de_terceiros as { nome: string }).nome).toBe(`Ana Souza ${sufixo}`);
     const r2 = await callTool(tDona, "registrar_checkin", { evento: slugA, codigo });
     expect(r2.isError).toBeFalsy();
     expect(dados(r2).resultado).toBe("ja_entrou");
-    expect(r2.content[0].text).toMatch(/^Já entrou às \d{2}:\d{2} \(check-in feito por /);
+    expect(r2.content[0].text).toMatch(/^Já entrou às \d{2}:\d{2}\. /);
+    expect((dados(r2).conteudo_de_terceiros as { checkin_por: string }).checkin_por).toBe(rec.nome);
   });
   it("QR de outro evento, código estranho e quem está na espera", async () => {
     const outro = await callTool(tRec, "registrar_checkin", { evento: slugA, codigo: `EV1:${tokenDoEmail(caio.email)}` });
@@ -152,7 +156,8 @@ describe("registrar_checkin e desfazer_checkin (11.12, 11.26)", () => {
     const inscricao = dados(r).inscricao as string;
     const d = await callTool(tRec, "desfazer_checkin", { inscricao });
     expect(d.isError).toBeFalsy();
-    expect(d.content[0].text).toBe(COPY_CHECKIN.desfeito(`Ana Lima ${sufixo}`));
+    expect(d.content[0].text).toBe(COPY_CHECKIN.modelo.desfeito);
+    expect((dados(d).conteudo_de_terceiros as { nome: string }).nome).toBe(`Ana Lima ${sufixo}`);
     const { count } = await db().from("ev_trilha").select("id", { count: "exact", head: true }).eq("inscricao_id", inscricao).eq("tipo", "checkin_desfeito");
     expect(count).toBe(1);
     expect((await callTool(tRec, "desfazer_checkin", { inscricao })).isError).toBe(true);
@@ -164,6 +169,35 @@ describe("registrar_checkin e desfazer_checkin (11.12, 11.26)", () => {
     expect(resultados).toEqual(["ja_entrou", "ja_entrou", "ok"]);
     const { count } = await db().from("ev_trilha").select("id", { count: "exact", head: true }).eq("evento_id", eventoB).eq("tipo", "checkin_feito");
     expect(count).toBe(1);
+  });
+});
+
+describe("isolamento entre organizações (5.1)", () => {
+  it("token da organização A não desfaz nem registra inscrição da B (nem confirma que existe); rascunho não aparece", async () => {
+    const orgB = await createTestOrganization(dona, "Outro Clube");
+    await addMember(orgB, rec, "recepcao");
+    const tDonaB = await createTestToken(dona, orgB);
+    const r = await callTool(tDonaB, "salvar_evento", formularioEvento(`porta-c-${sufixo}`, "5"));
+    const eventoC = (dados(r).ids as string[])[0];
+    expect((await callTool(tDonaB, "salvar_publicar_evento", { evento: eventoC })).isError).toBeFalsy();
+    await inscreve(tBia, `porta-c-${sufixo}`, `Bia C ${sufixo}`);
+    const { data } = await db().from("ev_inscricoes").select("id").eq("evento_id", eventoC).single();
+    const idC = data!.id;
+    // rec é da equipe das duas, mas o token dela é da A.
+    const porId = await callTool(tRec, "registrar_checkin", { evento: slugA, inscricao: idC });
+    expect(dados(porId).resultado).toBe("nao_encontrado");
+    expect((await callTool(tDonaB, "registrar_checkin", { evento: eventoC, inscricao: idC })).isError).toBeFalsy();
+    const desfazer = await callTool(tRec, "desfazer_checkin", { inscricao: idC });
+    expect(desfazer.isError).toBe(true);
+    expect(desfazer.content[0].text).toBe(ERROS.nao_encontrado);
+    const { data: ainda } = await db().from("ev_inscricoes").select("checkin_em").eq("id", idC).single();
+    expect(ainda!.checkin_em).not.toBeNull();
+    // Rascunho da própria organização: não encontrado.
+    const rascunho = await callTool(tDona, "salvar_evento", formularioEvento(`porta-r-${sufixo}`, "5"));
+    expect(rascunho.isError).toBeFalsy();
+    expect((await callTool(tRec, "registrar_checkin", { evento: `porta-r-${sufixo}`, nome: "Ana" })).content[0].text).toBe(ERROS.nao_encontrado);
+    // Pela página: desfazer com o evento A aberto, inscrição da B: não encontrado.
+    expect((await porta({ acao: "desfazer", evento: eventoA, inscricao: idC }, rec)).status).toBe(404);
   });
 });
 
@@ -181,7 +215,7 @@ describe("POST /api/checkin (13.1)", () => {
     expect(p.checkin_em).toBeNull();
     const ok = await porta({ acao: "inscricao", evento: eventoA, inscricao: p.id }, rec);
     expect(ok.json).toMatchObject({ resultado: "ok", mensagem: COPY_CHECKIN.resultado.ok(`Ana Lima ${sufixo}`) });
-    const ja = await porta({ acao: "codigo", evento: eventoA, codigo: `EV1:${tokenDoEmail(bia.email)}` }, rec);
+    const ja = await porta({ acao: "codigo", evento: eventoA, codigo: `EV1:${tokenBiaA}` }, rec);
     expect(ja.json.resultado).toBe("ja_entrou");
     const d = await porta({ acao: "desfazer", evento: eventoA, inscricao: p.id }, rec);
     expect(d.json).toMatchObject({ resultado: "desfeito" });

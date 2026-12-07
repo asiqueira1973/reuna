@@ -46,6 +46,8 @@ async function Checkin({ params }: Props) {
     if (["papel_insuficiente", "nao_encontrado"].includes(errorCode(err))) return <SemPermissao volta={volta} />;
     throw err;
   }
+  // Rascunho e cancelado não abrem a porta (a recepção só vê publicados e encerrados, 5).
+  if (e.situacao !== "publicado" && e.situacao !== "encerrado") return <SemPermissao volta={volta} />;
   const { data, error } = await db().from("ev_inscricoes").select("checkin_em").eq("evento_id", e.id).eq("situacao", "confirmada");
   if (error) throw error;
   return (

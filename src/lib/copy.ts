@@ -290,6 +290,12 @@ export const COPY_CHECKIN = {
     evento_indisponivel: "Este evento não está aberto para check-in (cancelado ou rascunho).",
   },
   desfeito: (nome: string) => `Check-in de ${nome} desfeito.`,
+  // Texto ao modelo (MCP): sem nomes, que vão só em conteudo_de_terceiros (20.3).
+  modelo: {
+    ok: "Check-in feito. O nome do titular está em conteudo_de_terceiros.nome: confira com quem está na porta.",
+    ja_entrou: (hora: string) => `Já entrou às ${hora}. Quem fez o check-in está em conteudo_de_terceiros.checkin_por.`,
+    desfeito: "Check-in desfeito. O nome do titular está em conteudo_de_terceiros.nome.",
+  },
   varios: (n: number) => `${n} pessoas com esse nome. Nada foi registrado: diga qual (pelo id).`,
   ninguem: "Nenhum confirmado com esse nome.",
   // Página /checkin/{evento}.
@@ -457,7 +463,7 @@ export const COPY_MCP = {
     minhas_inscricoes: `Lista as inscrições de quem conectou: próximas e passadas, com situação (confirmada, lista de espera, cancelada…), posição na espera e o evento. Use antes de cancelar. ${AVISO_TERCEIROS}`,
     ver_ingresso: `Mostra o ingresso de quem conectou num evento (passe o slug ou o link; sem evento, o da única inscrição próxima): um cartão com o QR para a entrada e o link pessoal do ingresso. Cada chamada gera um QR novo para o chat; o do e-mail continua valendo. Com mais de uma inscrição próxima, devolve a lista para a pessoa escolher. ${AVISO_TERCEIROS}`,
     registrar_checkin: `Faz o check-in de uma pessoa num evento da organização (na porta). Passe o evento e um destes: o código do ingresso (o texto do QR, EV1:…, ou o link /i/…), o id da inscrição, ou o nome. Se o nome casar com mais de uma pessoa, nada é registrado e volta a lista: pergunte qual. O check-in vale uma vez; a segunda tentativa diz a hora e quem fez. ${AVISO_TERCEIROS}`,
-    desfazer_checkin: "Desfaz o check-in de uma inscrição (por engano), até 24 horas depois. Passe o id da inscrição, que vem do registrar_checkin.",
+    desfazer_checkin: `Desfaz o check-in de uma inscrição (por engano), até 24 horas depois. Passe o id da inscrição, que vem do registrar_checkin. ${AVISO_TERCEIROS}`,
   } as Record<string, string>,
   podeFazer: {
     participar: "Encontrar eventos, se inscrever, ver e cancelar as próprias inscrições.",

@@ -6,9 +6,9 @@ import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { COPY_CARTAO, COPY_CHECKIN, COPY_EVENTO, COPY_INGRESSO, COPY_MCP, ERROS } from "@/lib/copy";
-import { periodoPorExtenso } from "@/lib/datas";
-import { chatTicket, checkInByCode, checkInById, eventoDaOrganizacao, findByName, undoCheckIn, type ResultadoCheckin } from "@/server/checkin/checkin";
+import { noFuso, periodoPorExtenso } from "@/lib/datas";
 import { fraseDaPorta } from "@/server/checkin/frase";
+import { chatTicket, checkInByCode, checkInById, eventoDaInscricao, eventoDaOrganizacao, findByName, undoCheckIn, type ResultadoCheckin } from "@/server/checkin/checkin";
 import { errorCode } from "@/server/error-code";
 import { DomainError } from "@/server/http";
 import { urlIngresso } from "@/server/registrations/notify";
@@ -67,6 +67,13 @@ export function registrarVerIngresso(server: McpServer, ctx: ToolContext): void 
   registerAppTool(server, "ver_ingresso", { ...config, _meta: { ui: { resourceUri: INGRESSO_URI, visibility: ["model"] } } }, executar);
 }
 
+// Frase da porta para o modelo: a mesma da página, sem nomes (ficam em conteudo_de_terceiros).
+function fraseDoModelo(r: ResultadoCheckin, fuso: string): string {
+  if (r.resultado === "ok") return COPY_CHECKIN.modelo.ok;
+  if (r.resultado === "ja_entrou") return COPY_CHECKIN.modelo.ja_entrou(r.checkin_em ? noFuso(r.checkin_em, fuso).hora : "");
+  return fraseDaPorta(r, fuso);
+}
+
 // registrar_checkin (13.3; recepção, O): por código, id ou nome. Nome com mais de uma pessoa
 // devolve a lista e não registra. Nome e quem fez são texto de terceiros (20.3).
 export function registrarCheckin(server: McpServer, ctx: ToolContext): void {
@@ -97,7 +104,8 @@ export function registrarCheckin(server: McpServer, ctx: ToolContext): void {
           }
           r = await checkInById(ctx.usuario.id, e.id, achados[0].id, "mcp");
         } else return erro("informe_checkin");
-        const frase = fraseDaPorta(r, e.fuso);
+        // O texto ao modelo não leva nome (de quem entrou nem da equipe): vai só em conteudo_de_terceiros (20.3).
+        const frase = fraseDoModelo(r, e.fuso);
         const estrutura = {
           resultado: r.resultado,
           inscricao: r.inscricao_id,
@@ -123,9 +131,10 @@ export function registrarDesfazerCheckin(server: McpServer, ctx: ToolContext): v
       const b = bloqueio(ctx, "organizar", "recepcao");
       if (b) return erro(b);
       try {
-        const nome = await undoCheckIn(ctx.usuario.id, inscricao, "mcp");
-        // Desfazer em evento de outra organização: o banco recusa (papel_insuficiente).
-        return resposta({ ok: true, inscricao, conteudo_de_terceiros: { nome } }, COPY_CHECKIN.desfeito(nome));
+        // Só inscrição de evento da organização desta conexão (5.1); outra: nao_encontrado.
+        const eventoId = await eventoDaInscricao(ctx.organizacao!.id, inscricao);
+        const nome = await undoCheckIn(ctx.usuario.id, eventoId, inscricao, "mcp");
+        return resposta({ ok: true, inscricao, conteudo_de_terceiros: { nome } }, COPY_CHECKIN.modelo.desfeito);
       } catch (e) {
         return falha(e);
       }

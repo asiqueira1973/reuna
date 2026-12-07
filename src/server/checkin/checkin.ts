@@ -34,13 +34,32 @@ export async function requireEventoDaPorta(usuarioId: string, eventoId: string) 
   return data;
 }
 
-// Evento da organização da conexão (MCP), pelo slug, link ou id. Erro: nao_encontrado.
+// Evento da organização da conexão (MCP), pelo slug, link ou id; só publicado ou encerrado (a
+// recepção não vê rascunho, 5). Erro: nao_encontrado.
 export async function eventoDaOrganizacao(organizacaoId: string, ref: string) {
   const r = lerReferencia(ref);
   const e = r ? await findOrgEvent(organizacaoId, "id" in r ? r.id : r.slug) : null;
-  if (!e) throw new DomainError("nao_encontrado", 404);
+  if (!e || (e.situacao !== "publicado" && e.situacao !== "encerrado")) throw new DomainError("nao_encontrado", 404);
   return e;
 }
+
+// A inscrição é deste evento? (5.1: id de outro evento ou de outra organização é nao_encontrado,
+// sem confirmar que existe.)
+async function inscricaoDoEvento(inscricaoId: string, eventoId: string): Promise<boolean> {
+  const { data, error } = await db().from("ev_inscricoes").select("id").eq("id", inscricaoId).eq("evento_id", eventoId).maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
+// Evento da inscrição, só se for da organização dada (desfazer pelo MCP, 5.1). Erro: nao_encontrado.
+export async function eventoDaInscricao(organizacaoId: string, inscricaoId: string): Promise<string> {
+  const { data, error } = await db().from("ev_inscricoes").select("evento_id, ev_eventos!inner(organizacao_id)").eq("id", inscricaoId).eq("ev_eventos.organizacao_id", organizacaoId).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new DomainError("nao_encontrado", 404);
+  return data.evento_id;
+}
+
+const NAO_ENCONTRADO: ResultadoCheckin = { resultado: "nao_encontrado", inscricao_id: null, nome: null, situacao: null, checkin_em: null, checkin_por: null };
 
 async function checkin(usuarioId: string, eventoId: string, tokenHash: string | null, inscricaoId: string | null, origem: OrigemPorta): Promise<ResultadoCheckin> {
   const { data, error } = await db().rpc("ev_fn_checkin", {
@@ -59,19 +78,23 @@ export async function checkInByCode(usuarioId: string, eventoId: string, codigo:
   const token = lerCodigo(codigo);
   if (!token) {
     await requireEventoDaPorta(usuarioId, eventoId); // quem não é da equipe não sabe nem isso
-    return { resultado: "nao_encontrado", inscricao_id: null, nome: null, situacao: null, checkin_em: null, checkin_por: null };
+    return NAO_ENCONTRADO;
   }
   return checkin(usuarioId, eventoId, hashToken(token), null, origem);
 }
 
-// Check-in pela inscrição escolhida (busca por nome ou id).
-export function checkInById(usuarioId: string, eventoId: string, inscricaoId: string, origem: OrigemPorta): Promise<ResultadoCheckin> {
+// Check-in pela inscrição escolhida (busca por nome ou id). Id de outro evento: nao_encontrado.
+export async function checkInById(usuarioId: string, eventoId: string, inscricaoId: string, origem: OrigemPorta): Promise<ResultadoCheckin> {
+  await requireEventoDaPorta(usuarioId, eventoId);
+  if (!(await inscricaoDoEvento(inscricaoId, eventoId))) return NAO_ENCONTRADO;
   return checkin(usuarioId, eventoId, null, inscricaoId, origem);
 }
 
-// Desfaz o check-in (11.26: até 24 h). Devolve: o nome do titular. Erros: sem_checkin,
-// desfazer_expirado, nao_encontrado, papel_insuficiente.
-export async function undoCheckIn(usuarioId: string, inscricaoId: string, origem: OrigemPorta): Promise<string> {
+// Desfaz o check-in (11.26: até 24 h) de uma inscrição do evento dado. Devolve: o nome do titular.
+// Erros: sem_checkin, desfazer_expirado, nao_encontrado, papel_insuficiente.
+export async function undoCheckIn(usuarioId: string, eventoId: string, inscricaoId: string, origem: OrigemPorta): Promise<string> {
+  await requireEventoDaPorta(usuarioId, eventoId);
+  if (!(await inscricaoDoEvento(inscricaoId, eventoId))) throw new DomainError("nao_encontrado", 404);
   const { data, error } = await db().rpc("ev_fn_desfazer_checkin", { p_usuario: usuarioId, p_inscricao: inscricaoId, p_origem: origem });
   if (error) throw error;
   return data;

@@ -7,7 +7,7 @@ Spec v0.2 aprovada. Implementação por épicos (seção 8), um plano em `plans/
 
 ## Comandos
 - Início de sessão na nuvem: `./scripts/sessao-nuvem.sh` (saudável: `sessao-nuvem: pronto em 4 s.`).
-- `npm run verify` (saudável: `guardrails: 36 de 36 casos ok`, `Result: PASS`, `Tests 145 passed`, `found 0 vulnerabilities`).
+- `npm run verify` (saudável: `guardrails: 36 de 36 casos ok`, `Result: PASS`, `Tests 146 passed`, `found 0 vulnerabilities`).
 - Depois de mudar o banco local: `npm run db:types` e `npm run db:schema`.
 - Hooks em `.claude/hooks/` barram strings de comando remoto mesmo dentro de texto: para escrever um arquivo que as contenha, use a ferramenta Write.
 
