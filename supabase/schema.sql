@@ -184,6 +184,60 @@ end $$;
 ALTER FUNCTION "public"."ev_fn_cancela_convite"("p_usuario" "uuid", "p_organizacao" "uuid", "p_convite" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ev_fn_cancelar_inscricao"("p_inscricao" "uuid", "p_por" "text", "p_usuario" "uuid", "p_trilha_origem" "text") RETURNS TABLE("inscricao_id" "uuid", "token" "text")
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  v_evento uuid;
+  v_e public.ev_eventos;
+  v_i public.ev_inscricoes;
+  v_ocupava boolean;
+begin
+  if p_por not in ('participante', 'organizacao') or p_trilha_origem not in ('mcp', 'formulario', 'pagina') then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  select i.evento_id into v_evento from public.ev_inscricoes i where i.id = p_inscricao;
+  if v_evento is null then
+    raise exception 'nao_encontrado' using errcode = 'P0001';
+  end if;
+  -- Ordem das travas: evento, depois inscrição (a mesma do inscrever).
+  select * into v_e from public.ev_eventos where id = v_evento for update;
+  select * into v_i from public.ev_inscricoes where id = p_inscricao for update;
+  if p_por = 'participante' then
+    if v_i.usuario_id is distinct from p_usuario or p_usuario is null then
+      raise exception 'nao_encontrado' using errcode = 'P0001';
+    end if;
+  else
+    perform public.ev_fn_exige_organizador(p_usuario, v_e.organizacao_id);
+  end if;
+  if v_i.situacao not in ('pendente_email', 'confirmada', 'lista_espera') then
+    raise exception 'inscricao_inativa' using errcode = 'P0001';
+  end if;
+  if p_por = 'participante' and (pg_catalog.now() >= v_e.fim_em or (pg_catalog.now() >= v_e.inicio_em and v_i.checkin_em is not null)) then
+    raise exception 'cancelamento_encerrado' using errcode = 'P0001';
+  end if;
+
+  v_ocupava := v_i.situacao = 'confirmada' or (v_i.situacao = 'pendente_email' and coalesce(v_i.segura_vaga, false));
+  perform pg_catalog.set_config('ev.via_funcao', 'on', true);
+  update public.ev_inscricoes
+     set situacao = 'cancelada', cancelada_em = pg_catalog.now(), cancelada_por = p_por::public.ev_cancelada_por,
+         posicao_espera = null, email_token_hash = null, pendente_ate = null, segura_vaga = null
+   where id = p_inscricao;
+  perform pg_catalog.set_config('ev.via_funcao', 'off', true);
+  perform public.ev_fn_registra_trilha(v_e.organizacao_id, v_evento, p_inscricao, 'inscricao_cancelada',
+    case when p_trilha_origem = 'mcp' then 'agente' when p_trilha_origem = 'pagina' then 'participante_link' else 'usuario' end,
+    p_usuario, p_trilha_origem, pg_catalog.jsonb_build_object('por', p_por));
+  if v_ocupava and v_e.situacao = 'publicado' then
+    return query select * from public.ev_fn_promove_espera(v_evento, p_trilha_origem);
+  end if;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_cancelar_inscricao"("p_inscricao" "uuid", "p_por" "text", "p_usuario" "uuid", "p_trilha_origem" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_fn_conta_limite"("p_chave" "text", "p_acao" "text", "p_janela_s" integer, "p_max" integer) RETURNS boolean
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -430,6 +484,140 @@ end $$;
 ALTER FUNCTION "public"."ev_fn_exige_organizador"("p_usuario" "uuid", "p_organizacao" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ev_fn_expirar_pendentes"("p_evento" "uuid") RETURNS TABLE("inscricao_id" "uuid", "token" "text")
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  v_ev uuid;
+begin
+  for v_ev in
+    select distinct i.evento_id from public.ev_inscricoes i
+     where i.situacao = 'pendente_email' and i.pendente_ate <= pg_catalog.now()
+       and (p_evento is null or i.evento_id = p_evento)
+  loop
+    perform 1 from public.ev_eventos where id = v_ev for update;
+    perform pg_catalog.set_config('ev.via_funcao', 'on', true);
+    update public.ev_inscricoes
+       set situacao = 'expirada', email_token_hash = null, pendente_ate = null, segura_vaga = null
+     where evento_id = v_ev and situacao = 'pendente_email' and pendente_ate <= pg_catalog.now();
+    perform pg_catalog.set_config('ev.via_funcao', 'off', true);
+    if exists (select 1 from public.ev_eventos where id = v_ev and situacao = 'publicado') then
+      return query select * from public.ev_fn_promove_espera(v_ev, 'cron');
+    end if;
+  end loop;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_expirar_pendentes"("p_evento" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_inscrever"("p_evento" "uuid", "p_usuario" "uuid", "p_nome" "text", "p_email" "text", "p_origem" "text", "p_respostas" "jsonb", "p_email_token_hash" "text", "p_trilha_origem" "text") RETURNS TABLE("inscricao_id" "uuid", "situacao" "text", "posicao" integer, "token" "text", "nova" boolean)
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  v_e public.ev_eventos;
+  v_ex public.ev_inscricoes;
+  v_p public.ev_perguntas;
+  v_valor text;
+  v_vaga boolean;
+  v_situacao public.ev_situacao_inscricao;
+  v_posicao integer;
+  v_token text;
+  v_hash text;
+  v_id uuid;
+  v_ator text;
+begin
+  if p_origem not in ('agente', 'pagina', 'equipe') or p_trilha_origem not in ('mcp', 'formulario', 'pagina') then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  select * into v_e from public.ev_eventos where id = p_evento for update;
+  if v_e.id is null or v_e.situacao <> 'publicado'
+     or exists (select 1 from public.ev_organizacoes o where o.id = v_e.organizacao_id and o.excluida_em is not null) then
+    raise exception 'evento_indisponivel' using errcode = 'P0001';
+  end if;
+
+  -- Já inscrito com este e-mail: devolve a existente (11.7).
+  select * into v_ex from public.ev_inscricoes
+   where evento_id = p_evento and email operator(extensions.=) p_email::extensions.citext
+     and situacao in ('pendente_email', 'confirmada', 'lista_espera');
+  if v_ex.id is not null then
+    inscricao_id := v_ex.id; situacao := v_ex.situacao::text; posicao := v_ex.posicao_espera; token := null; nova := false;
+    return next;
+    return;
+  end if;
+
+  -- Período de inscrição (11.3).
+  if pg_catalog.now() < coalesce(v_e.inscricoes_abrem_em, v_e.publicado_em) then
+    raise exception 'inscricoes_ainda_fechadas' using errcode = 'P0001';
+  end if;
+  if pg_catalog.now() >= coalesce(v_e.inscricoes_fecham_em, v_e.inicio_em) then
+    raise exception 'inscricoes_encerradas' using errcode = 'P0001';
+  end if;
+
+  -- Respostas: obrigatórias presentes, escolha dentro das opções, sim ou não, até 500 caracteres.
+  for v_p in select * from public.ev_perguntas where evento_id = p_evento and arquivada_em is null order by ordem loop
+    v_valor := nullif(pg_catalog.btrim(coalesce(p_respostas->>(v_p.id::text), '')), '');
+    if v_valor is null then
+      if v_p.obrigatoria then
+        raise exception 'resposta_obrigatoria' using errcode = 'P0001', detail = v_p.ordem::text;
+      end if;
+      continue;
+    end if;
+    if pg_catalog.char_length(v_valor) > 500
+       or (v_p.tipo = 'escolha_unica' and not (v_valor = any (v_p.opcoes)))
+       or (v_p.tipo = 'sim_nao' and v_valor not in ('sim', 'nao')) then
+      raise exception 'resposta_invalida' using errcode = 'P0001', detail = v_p.ordem::text;
+    end if;
+  end loop;
+
+  -- Vaga (11.4): contada com o evento travado.
+  -- Há vaga só se sobra lugar E ninguém espera: com gente na espera, quem chega entra no fim da
+  -- fila (a vaga é da espera, promovida por ev_fn_preenche_vagas ou pela faxina).
+  v_vaga := public.ev_fn_ocupadas(p_evento) < v_e.capacidade
+            and not exists (select 1 from public.ev_inscricoes where evento_id = p_evento and situacao = 'lista_espera');
+  if not v_vaga and not v_e.lista_espera_ativa then
+    raise exception 'esgotado' using errcode = 'P0001';
+  end if;
+  if p_email_token_hash is not null then
+    v_situacao := 'pendente_email';
+  elsif v_vaga then
+    v_situacao := 'confirmada';
+    select t.token, t.hash into v_token, v_hash from public.ev_fn_novo_token() t;
+  else
+    v_situacao := 'lista_espera';
+    select coalesce(max(posicao_espera), 0) + 1 into v_posicao from public.ev_inscricoes
+     where evento_id = p_evento and situacao = 'lista_espera';
+  end if;
+  insert into public.ev_inscricoes (evento_id, usuario_id, nome, email, situacao, posicao_espera, origem,
+    ingresso_token_hash, email_token_hash, pendente_ate, segura_vaga, confirmada_em)
+  values (p_evento, p_usuario, pg_catalog.btrim(p_nome), p_email::extensions.citext, v_situacao, v_posicao,
+    p_origem::public.ev_origem_inscricao, v_hash, p_email_token_hash,
+    case when p_email_token_hash is not null then pg_catalog.now() + interval '30 minutes' end,
+    case when p_email_token_hash is not null then v_vaga end,
+    case when v_situacao = 'confirmada' then pg_catalog.now() end)
+  returning id into v_id;
+
+  insert into public.ev_respostas (inscricao_id, pergunta_id, valor)
+  select v_id, p.id, pg_catalog.btrim(p_respostas->>(p.id::text))
+    from public.ev_perguntas p
+   where p.evento_id = p_evento and p.arquivada_em is null
+     and nullif(pg_catalog.btrim(coalesce(p_respostas->>(p.id::text), '')), '') is not null;
+
+  v_ator := case p_trilha_origem when 'mcp' then 'agente' when 'formulario' then 'usuario' else 'participante_link' end;
+  perform public.ev_fn_registra_trilha(v_e.organizacao_id, p_evento, v_id, 'inscricao_criada', v_ator, p_usuario, p_trilha_origem,
+    pg_catalog.jsonb_build_object('situacao', v_situacao));
+  inscricao_id := v_id; situacao := v_situacao::text; posicao := v_posicao; token := v_token; nova := true;
+  return next;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_inscrever"("p_evento" "uuid", "p_usuario" "uuid", "p_nome" "text", "p_email" "text", "p_origem" "text", "p_respostas" "jsonb", "p_email_token_hash" "text", "p_trilha_origem" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") RETURNS "void"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -454,6 +642,19 @@ end $$;
 ALTER FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ev_fn_novo_token"(OUT "token" "text", OUT "hash" "text") RETURNS "record"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  token := pg_catalog.rtrim(pg_catalog.translate(pg_catalog.encode(extensions.gen_random_bytes(32), 'base64'), '+/', '-_'), '=');
+  hash := pg_catalog.encode(extensions.digest(token, 'sha256'), 'hex');
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_novo_token"(OUT "token" "text", OUT "hash" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_fn_ocupadas"("p_evento" "uuid") RETURNS integer
     LANGUAGE "sql" STABLE
     SET "search_path" TO ''
@@ -465,6 +666,62 @@ $$;
 
 
 ALTER FUNCTION "public"."ev_fn_ocupadas"("p_evento" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_preenche_vagas"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_trilha_origem" "text") RETURNS TABLE("inscricao_id" "uuid", "token" "text")
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare v_e public.ev_eventos;
+begin
+  perform public.ev_fn_exige_organizador(p_usuario, p_organizacao);
+  select * into v_e from public.ev_eventos where id = p_evento and organizacao_id = p_organizacao for update;
+  if v_e.id is null then
+    raise exception 'nao_encontrado' using errcode = 'P0001';
+  end if;
+  if v_e.situacao = 'publicado' then
+    return query select * from public.ev_fn_promove_espera(p_evento, p_trilha_origem);
+  end if;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_preenche_vagas"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_trilha_origem" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_promove_espera"("p_evento" "uuid", "p_trilha_origem" "text") RETURNS TABLE("inscricao_id" "uuid", "token" "text")
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  v_e public.ev_eventos;
+  v_i public.ev_inscricoes;
+  v_token text;
+  v_hash text;
+begin
+  perform pg_catalog.set_config('ev.via_funcao', 'on', true);
+  select * into v_e from public.ev_eventos where id = p_evento;
+  while public.ev_fn_ocupadas(p_evento) < v_e.capacidade loop
+    select * into v_i from public.ev_inscricoes
+     where evento_id = p_evento and situacao = 'lista_espera'
+     order by posicao_espera limit 1 for update;
+    exit when v_i.id is null;
+    select t.token, t.hash into v_token, v_hash from public.ev_fn_novo_token() t;
+    update public.ev_inscricoes
+       set situacao = 'confirmada', posicao_espera = null, confirmada_em = pg_catalog.now(), ingresso_token_hash = v_hash
+     where id = v_i.id;
+    perform public.ev_fn_registra_trilha(v_e.organizacao_id, p_evento, v_i.id, 'inscricao_promovida', 'sistema', null, p_trilha_origem, '{}'::jsonb);
+    inscricao_id := v_i.id;
+    token := v_token;
+    return next;
+    v_i := null;
+  end loop;
+  perform pg_catalog.set_config('ev.via_funcao', 'off', true);
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_promove_espera"("p_evento" "uuid", "p_trilha_origem" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_fn_publica_evento"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_origem" "text") RETURNS "void"
@@ -774,6 +1031,25 @@ end $$;
 ALTER FUNCTION "public"."ev_fn_troca_codigo_oauth"("p_codigo_hash" "text", "p_cliente" "uuid", "p_redirect_uri" "text", "p_challenge_do_verifier" "text", "p_token_hash" "text", "p_token_prefixo" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ev_fn_vincula_inscricoes"("p_usuario" "uuid") RETURNS integer
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare v_n integer;
+begin
+  update public.ev_inscricoes i set usuario_id = p_usuario
+    from public.ev_usuarios u
+   where u.id = p_usuario and i.usuario_id is null and i.email operator(extensions.=) u.email and i.anonimizada_em is null
+     and i.situacao in ('confirmada', 'lista_espera', 'cancelada')
+     and (i.situacao <> 'cancelada' or i.confirmada_em is not null or i.ingresso_token_hash is not null);
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_vincula_inscricoes"("p_usuario" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_tg_atualizado_em"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -785,6 +1061,22 @@ end $$;
 
 
 ALTER FUNCTION "public"."ev_tg_atualizado_em"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_tg_situacao_inscricao"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  if new.situacao is distinct from old.situacao
+     and coalesce(pg_catalog.current_setting('ev.via_funcao', true), '') <> 'on' then
+    raise exception 'situacao_protegida' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_tg_situacao_inscricao"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_tg_trilha_imutavel"() RETURNS "trigger"
@@ -1375,6 +1667,10 @@ CREATE OR REPLACE TRIGGER "ev_tg_atualizado_em" BEFORE UPDATE ON "public"."ev_us
 
 
 
+CREATE OR REPLACE TRIGGER "ev_tg_situacao_inscricao" BEFORE UPDATE ON "public"."ev_inscricoes" FOR EACH ROW EXECUTE FUNCTION "public"."ev_tg_situacao_inscricao"();
+
+
+
 CREATE OR REPLACE TRIGGER "ev_tg_trilha_imutavel" BEFORE DELETE OR UPDATE ON "public"."ev_trilha" FOR EACH ROW EXECUTE FUNCTION "public"."ev_tg_trilha_imutavel"();
 
 
@@ -1552,6 +1848,11 @@ GRANT ALL ON FUNCTION "public"."ev_fn_cancela_convite"("p_usuario" "uuid", "p_or
 
 
 
+REVOKE ALL ON FUNCTION "public"."ev_fn_cancelar_inscricao"("p_inscricao" "uuid", "p_por" "text", "p_usuario" "uuid", "p_trilha_origem" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_cancelar_inscricao"("p_inscricao" "uuid", "p_por" "text", "p_usuario" "uuid", "p_trilha_origem" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."ev_fn_conta_limite"("p_chave" "text", "p_acao" "text", "p_janela_s" integer, "p_max" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_conta_limite"("p_chave" "text", "p_acao" "text", "p_janela_s" integer, "p_max" integer) TO "service_role";
 
@@ -1597,13 +1898,38 @@ GRANT ALL ON FUNCTION "public"."ev_fn_exige_organizador"("p_usuario" "uuid", "p_
 
 
 
+REVOKE ALL ON FUNCTION "public"."ev_fn_expirar_pendentes"("p_evento" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_expirar_pendentes"("p_evento" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_inscrever"("p_evento" "uuid", "p_usuario" "uuid", "p_nome" "text", "p_email" "text", "p_origem" "text", "p_respostas" "jsonb", "p_email_token_hash" "text", "p_trilha_origem" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_inscrever"("p_evento" "uuid", "p_usuario" "uuid", "p_nome" "text", "p_email" "text", "p_origem" "text", "p_respostas" "jsonb", "p_email_token_hash" "text", "p_trilha_origem" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_muda_papel"("p_usuario" "uuid", "p_organizacao" "uuid", "p_membro" "uuid", "p_papel" "public"."ev_papel") TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."ev_fn_novo_token"(OUT "token" "text", OUT "hash" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_novo_token"(OUT "token" "text", OUT "hash" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."ev_fn_ocupadas"("p_evento" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_ocupadas"("p_evento" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_preenche_vagas"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_trilha_origem" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_preenche_vagas"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_trilha_origem" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_promove_espera"("p_evento" "uuid", "p_trilha_origem" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_promove_espera"("p_evento" "uuid", "p_trilha_origem" "text") TO "service_role";
 
 
 
@@ -1652,8 +1978,18 @@ GRANT ALL ON FUNCTION "public"."ev_fn_troca_codigo_oauth"("p_codigo_hash" "text"
 
 
 
+REVOKE ALL ON FUNCTION "public"."ev_fn_vincula_inscricoes"("p_usuario" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_vincula_inscricoes"("p_usuario" "uuid") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."ev_tg_atualizado_em"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_tg_atualizado_em"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_tg_situacao_inscricao"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_tg_situacao_inscricao"() TO "service_role";
 
 
 

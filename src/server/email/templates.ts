@@ -35,3 +35,52 @@ export function conviteMembro(p: { organizacao: string; quemConvidou: string; pa
     texto: `${corpo}\n\n${c.botao}: ${p.url}\n\n${c.validade}\n\n${rodape}`,
   };
 }
+
+// Dados do evento que os e-mails de inscrição mostram (data por extenso e local ou "Online").
+export type EventoDoEmail = { titulo: string; organizacao: string; quando: string; onde: string };
+
+function emailDeInscricao(
+  e: EventoDoEmail,
+  assunto: string,
+  antes: string[],
+  botao: { texto: string; url: string } | null,
+  depois: string[],
+) {
+  const rodape = COPY_EMAIL.rodapeParticipante(e.organizacao);
+  const linhas = [...antes, COPY_EMAIL.quando(e.quando), COPY_EMAIL.onde(e.onde)];
+  return {
+    assunto,
+    html: layout(assunto, linhas, botao, depois, rodape),
+    texto: [...linhas, ...(botao ? [`${botao.texto}: ${botao.url}`] : []), ...depois, rodape].join("\n\n"),
+  };
+}
+
+// Inscrição confirmada (15, 11.10). Recebe: o evento e o link /i/{token} do ingresso.
+export function inscricaoConfirmada(e: EventoDoEmail, urlIngresso: string) {
+  const c = COPY_EMAIL.confirmacao;
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.titulo)], { texto: COPY_EMAIL.botaoIngresso, url: urlIngresso }, [c.ingresso]);
+}
+
+// Lista de espera (15). Recebe: o evento, a posição e o link da página do evento.
+export function inscricaoEspera(e: EventoDoEmail, posicao: number, urlEvento: string) {
+  const c = COPY_EMAIL.espera;
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(posicao)], { texto: COPY_EMAIL.botaoEvento, url: urlEvento }, []);
+}
+
+// Promovido da espera (11.5). Recebe: o evento e o link do ingresso novo.
+export function inscricaoPromovida(e: EventoDoEmail, urlIngresso: string) {
+  const c = COPY_EMAIL.promocao;
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.titulo)], { texto: COPY_EMAIL.botaoIngresso, url: urlIngresso }, [COPY_EMAIL.confirmacao.ingresso]);
+}
+
+// Cancelada pela pessoa (15). Recebe: o evento e o link da página do evento.
+export function inscricaoCancelada(e: EventoDoEmail, urlEvento: string) {
+  const c = COPY_EMAIL.cancelamento;
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.titulo)], { texto: COPY_EMAIL.botaoEvento, url: urlEvento }, [c.depois]);
+}
+
+// Evento alterado (11.17): data, horário, local ou link mudaram. Recebe: o evento já alterado e o link da página.
+export function eventoAlterado(e: EventoDoEmail, urlEvento: string) {
+  const c = COPY_EMAIL.eventoAlterado;
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.titulo)], { texto: COPY_EMAIL.botaoEvento, url: urlEvento }, [c.depois]);
+}

@@ -8,22 +8,26 @@ import { NOME_PRODUTO } from "@/lib/copy";
 import { formularioConexoes } from "./forms/conexoes";
 import { formularioEquipe } from "./forms/equipe";
 import { formularioEvento } from "./forms/evento";
+import { formularioCancelarInscricao, formularioInscricao } from "./forms/inscricao";
 import { formularioOrganizacao } from "./forms/organizacao";
 import { formularioDespublicarEvento, formularioPublicarEvento } from "./forms/publicacao";
 import { formularioDisponivel, registrarFormulario, type DefinicaoFormulario } from "./forms/registrar";
 import { exigirAnotacoes, type ToolContext } from "./kit";
-import { registrarListarEquipe, registrarListarEventos, registrarQuemSouEu } from "./read";
+import { registrarBuscarEventos, registrarListarEquipe, registrarListarEventos, registrarMinhasInscricoes, registrarQuemSouEu, registrarVerEvento } from "./read";
 import { registrarRecursoDoFormulario } from "./ui";
 
 export const SERVER_INFO = { name: NOME_PRODUTO.toLowerCase().replace(/\s+/g, "-"), version: "0.2.0" } as const;
 
 // Formulários do produto, na ordem em que aparecem no tools/list.
-export const FORMULARIOS = [formularioConexoes, formularioOrganizacao, formularioEquipe, formularioEvento, formularioPublicarEvento, formularioDespublicarEvento] as unknown as DefinicaoFormulario<z.ZodObject>[];
+export const FORMULARIOS = [formularioInscricao, formularioCancelarInscricao, formularioConexoes, formularioOrganizacao, formularioEquipe, formularioEvento, formularioPublicarEvento, formularioDespublicarEvento] as unknown as DefinicaoFormulario<z.ZodObject>[];
 
 export function buildMcpServer(ctx: ToolContext): McpServer {
   const server = new McpServer(SERVER_INFO);
   exigirAnotacoes(server);
   registrarQuemSouEu(server, ctx);
+  registrarBuscarEventos(server, ctx);
+  registrarVerEvento(server, ctx);
+  registrarMinhasInscricoes(server, ctx);
   registrarListarEquipe(server, ctx);
   registrarListarEventos(server, ctx);
   const formularios = FORMULARIOS.filter((f) => formularioDisponivel(ctx, f));

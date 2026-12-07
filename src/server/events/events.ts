@@ -1,4 +1,4 @@
-// Eventos (seções 7.3, 10.1, 10.2, 11.2, 11.18, 11.29 e 12): gravação pelas funções do banco,
+// Eventos (seções 7.3, 10.1, 10.2, 11.2, 11.17, 11.18, 11.29 e 12): gravação pelas funções do banco,
 // leituras do organizador e da página pública, checklist de publicação e revalidação do cache
 // de /e/{slug} (17). Nomes das colunas em português, como no banco (18).
 import "server-only";
@@ -9,6 +9,7 @@ import { db } from "@/server/db/client";
 import type { Database } from "@/server/db/types";
 import { errorCode } from "@/server/error-code";
 import { CamposInvalidos } from "@/server/http";
+import { afterPublishedEdit } from "@/server/registrations/notify";
 import { paraBanco, type FormEvento } from "./schema";
 
 export type Evento = Database["public"]["Tables"]["ev_eventos"]["Row"];
@@ -61,13 +62,13 @@ function incompleto(details: unknown): CamposInvalidos {
 // Devolve: id e slug. Erros do banco viram erro do campo certo; capacidade abaixo leva o número.
 export async function saveEvent(usuarioId: string, org: { id: string; slug: string }, form: FormEvento, origem: Origem): Promise<{ id: string; slug: string; novo: boolean }> {
   const a = paraBanco(form);
-  let slugAntigo: string | null = null;
+  let atual: Evento | null = null;
   if (a.evento) {
-    const atual = await findOrgEvent(org.id, a.evento);
+    atual = await findOrgEvent(org.id, a.evento);
     if (!atual) throw new CamposInvalidos([{ campo: "evento", codigo: "evento_invalido" }]);
     a.evento = atual.id;
-    slugAntigo = atual.slug;
   }
+  const slugAntigo = atual?.slug ?? null;
   // Sem a lista de perguntas, ficam as atuais (o agente editou só outros campos).
   const perguntas =
     a.perguntas ??
@@ -89,6 +90,8 @@ export async function saveEvent(usuarioId: string, org: { id: string; slug: stri
     if (codigo === "nao_encontrado") throw new CamposInvalidos([{ campo: "evento", codigo: "evento_invalido" }]);
     throw error;
   }
+  // Publicado: avisa os inscritos da mudança (11.17) e preenche vagas novas com a espera (11.18).
+  if (atual?.situacao === "publicado") await afterPublishedEdit(atual, usuarioId, origem);
   invalidar(tagEvento(form.slug), tagOrganizacao(org.slug), ...(slugAntigo && slugAntigo !== form.slug ? [tagEvento(slugAntigo)] : []), "sitemap");
   return { id: data as string, slug: form.slug, novo: !a.evento };
 }

@@ -84,3 +84,11 @@ export const TIPOS_PERGUNTA = ["texto_curto", "escolha_unica", "sim_nao"] as con
 export const UFS = ["AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO"] as const;
 // Fusos do Brasil oferecidos no formulário (o rótulo está em copy.ts).
 export const FUSOS = ["America/Sao_Paulo", "America/Manaus", "America/Cuiaba", "America/Rio_Branco", "America/Noronha"] as const;
+
+// Inscrições (8.5; 11.4, 11.14, 11.29).
+export const INSCRICOES_POR_DIA = 20; // por usuário, pelo agente
+export const INSCRICOES_POR_MINUTO = 5;
+export const BUSCA_POR_PAGINA = 20;
+export const RESPOSTA_MAX = 500;
+export const NOME_MIN = 2;
+export const NOME_MAX = 120;

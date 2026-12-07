@@ -328,17 +328,20 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 ### 7.5 Lógica no banco
 | Nome | Tipo | O que faz |
 |---|---|---|
-| `ev_fn_inscrever(evento_id, usuario_id, nome, email, origem, respostas jsonb, exige_email bool)` | função `security definer` | Trava a linha do evento (`select … for update`), confere situação, período e duplicidade, conta as ocupadas (11.4); se há vaga, cria `confirmada` (ou `pendente_email` com `segura_vaga`); senão `lista_espera` com a próxima posição (ou `pendente_email` sem `segura_vaga`), ou erro `esgotado` se a espera está desligada. Grava respostas e trilha. Devolve situação, posição e token |
+| `ev_fn_inscrever(evento, usuario, nome, email, origem, respostas jsonb, email_token_hash, trilha_origem)` | função (8.5; `service_role`, como todas) | Trava a linha do evento (`select … for update`), confere situação, período, duplicidade e respostas, conta as ocupadas (11.4); se há vaga, cria `confirmada` (ou, com `email_token_hash`, `pendente_email` com `segura_vaga`); senão `lista_espera` com a próxima posição (ou `pendente_email` sem `segura_vaga`), ou erro `esgotado` se a espera está desligada. Grava respostas e trilha. Devolve id, situação, posição, token do ingresso (gerado no banco) e se é nova |
+| `ev_fn_novo_token()` | função (8.5) | Token do ingresso (11.10) e o SHA-256; o servidor manda o token só no e-mail |
+| `ev_fn_promove_espera(evento, trilha_origem)` | função (8.5) | Com o evento travado, promove a menor posição enquanto houver vaga; devolve os promovidos com o token |
+| `ev_fn_vincula_inscricoes(usuario)` | função (8.5) | Liga as inscrições sem dono com o mesmo e-mail (11.9); no login e em `minhas_inscricoes` |
 | `ev_fn_confirmar_email(token_hash)` | função | Pendente válida com `segura_vaga` vira `confirmada`; sem `segura_vaga`, trava o evento e vira `confirmada` se abriu vaga ou `lista_espera` com a próxima posição; vencida devolve `expirado` |
-| `ev_fn_cancelar_inscricao(inscricao_id, por, ator)` | função | Trava o evento, cancela, e **na mesma transação** promove o primeiro da espera (11.5), enfileirando os e-mails |
-| `ev_fn_alterar_capacidade(evento_id, nova)` | função | Recusa abaixo das ocupadas (11.4); ao aumentar, promove da espera até encher |
+| `ev_fn_cancelar_inscricao(inscricao, por, usuario, trilha_origem)` | função (8.5) | Trava o evento, confere o dono (participante) ou o papel (organização) e a 11.8, cancela e **na mesma transação** promove o primeiro da espera (11.5); devolve os promovidos com o token para o servidor mandar os e-mails |
+| `ev_fn_preenche_vagas(usuario, organizacao, evento, trilha_origem)` | função (8.5) | Depois de `ev_fn_salva_evento` (que recusa capacidade abaixo das ocupadas, 11.4) aumentar a capacidade de um publicado, promove da espera até encher (11.18) |
 | `ev_fn_checkin(evento_id, token_hash \| inscricao_id, membro)` | função | `update … set checkin_em = now() where checkin_em is null and situacao = 'confirmada' returning`; se não atualizou, devolve o motivo (`ja_entrou` com hora e quem fez, `nao_confirmada`, `outro_evento`, `nao_encontrado`) |
 | `ev_fn_desfazer_checkin(inscricao_id, membro)` | função | Limpa `checkin_em` se foi há menos de 24 h |
 | `ev_fn_cancelar_evento(evento_id, motivo, ator)` | função | Evento `cancelado`; todas as inscrições ativas `cancelada` por `evento_cancelado`; e-mail para cada uma |
-| `ev_fn_expirar_pendentes()` | função | `pendente_email` vencida vira `expirada` e promove da espera; roda no início de `ev_fn_inscrever` (para o evento) e na faxina |
+| `ev_fn_expirar_pendentes(evento)` | função (8.5) | `pendente_email` vencida vira `expirada` e promove da espera (nulo = todos); chamada pela página (8.6) antes de inscrever e pela faxina (8.10) |
 | `ev_fn_registra_trilha(...)` | função | Único jeito de gravar na trilha |
 | `ev_tg_trilha_imutavel` | trigger em `ev_trilha` | Bloqueia `update` e `delete` (exceto a faxina por idade, com flag de sessão) |
-| `ev_tg_situacao_inscricao` | trigger em `ev_inscricoes` | Bloqueia mudança de `situacao` fora das funções acima (flag `ev.via_funcao`) |
+| `ev_tg_situacao_inscricao` | trigger em `ev_inscricoes` | Bloqueia mudança de `situacao` fora das funções acima (flag `ev.via_funcao`, ligada só em volta do update da função) |
 | `ev_tg_atualizado_em` | trigger | Mantém `atualizado_em` |
 | `ev_fn_cria_codigo_oauth(codigo_hash, cliente, usuario, organizacao, escopos, redirect_uri, code_challenge, validade_s)` | função (8.2) | Grava o código; recusa usuário suspenso ou sem Termos (`usuario_invalido`) e `organizar` sem vínculo ativo (`membro_invalido`) |
 | `ev_fn_troca_codigo_oauth(codigo_hash, cliente, redirect_uri, challenge, token_hash, prefixo)` | função (8.2) | Confere código, cliente, `redirect_uri`, validade e PKCE numa transação e cria a credencial; código já usado revoga a credencial emitida e devolve nulo. Trilha `conector_conectado` |
@@ -531,7 +534,7 @@ Cada página existe porque **não cabe no chat**. Sem motivo, não existe.
 | 11.15 | Limite na página: 5 inscrições por IP a cada 10 min; 3 e-mails de confirmação por e-mail por hora; Turnstile obrigatório | `ev_limites` + Turnstile |
 | 11.16 | Mensagens: até 5 por evento por dia, só a inscritos do próprio evento; rodapé com o motivo do e-mail e o link de cancelar a inscrição | servidor |
 | 11.17 | Mudança de data, horário, local ou link em evento publicado envia e-mail automático aos ativos ("O evento mudou") | servidor |
-| 11.18 | Capacidade não pode ficar abaixo das ocupadas; aumento promove a espera | `ev_fn_alterar_capacidade` |
+| 11.18 | Capacidade não pode ficar abaixo das ocupadas; aumento promove a espera | `ev_fn_preenche_vagas` |
 | 11.19 | Classes: C e O direto pelo agente; F só por `salvar_*` (ou prévia confirmada); D só por `salvar_*` ou pela página `/confirmar-acao` | servidor + hook |
 | 11.20 | Nenhuma ferramenta visível ao modelo executa ação D | hook + teste |
 | 11.21 | Organização: até 3 criadas por usuário (instância aberta); `CRIACAO_ORG_EMAILS` libera sem limite; `EMAILS_BLOQUEADOS` bloqueia | servidor |
@@ -643,7 +646,7 @@ Pt-BR, frases curtas, "você". Conteúdo final em `src/lib/copy.ts`; trechos-cha
 
 | Situação | Texto |
 |---|---|
-| Inscrição confirmada | "Pronto, sua vaga em {evento} está garantida. O ingresso está no seu e-mail e aqui." |
+| Inscrição confirmada | E-mail: "Pronto, sua vaga em {evento} está garantida." Ao agente (sem o título, 20.3): "Pronto, sua vaga está garantida. O ingresso está no seu e-mail e neste link (pessoal, não compartilhe):" |
 | Lista de espera | "O evento lotou. Você é a {n}ª pessoa na lista de espera. Se abrir vaga, você entra sozinho e recebe um e-mail." |
 | Promovido | "Abriu uma vaga e ela é sua: você está confirmado em {evento}." |
 | Esgotado | "As vagas acabaram e este evento não tem lista de espera." |

@@ -87,6 +87,7 @@ select ok(not exists (select 1 from public.ev_perguntas where id = (select v fro
 select is((select count(*)::int from public.ev_perguntas where evento_id = (select v from t where k = 'ev') and arquivada_em is null), 1, 'uma pergunta ativa');
 
 -- despublicar sem inscrições ativas
+select set_config('ev.via_funcao', 'on', true);
 update public.ev_inscricoes set situacao = 'cancelada', cancelada_em = now(), cancelada_por = 'participante' where evento_id = (select v from t where k = 'ev');
 select lives_ok($$ select public.ev_fn_despublica_evento((select v from t where k = 'eva'), (select v from t where k = 'org'), (select v from t where k = 'ev'), 'formulario') $$,
   'sem inscrições ativas, despublica');

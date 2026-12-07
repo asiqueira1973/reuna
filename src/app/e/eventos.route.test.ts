@@ -39,7 +39,8 @@ describe("ferramentas por papel (5)", () => {
     for (const f of ["abrir_formulario_evento", "abrir_formulario_publicar_evento", "abrir_formulario_despublicar_evento", "listar_eventos"]) expect(n).toContain(f);
     const r = (await listTools(tRec)).map((t) => t.name);
     expect(r).toContain("listar_eventos");
-    expect(r.some((x) => /evento$/.test(x) && x !== "listar_eventos")).toBe(false);
+    // ver_evento é do participante (8.5); nenhuma do organizador além de listar_eventos.
+    expect(r.some((x) => /evento$/.test(x) && x !== "listar_eventos" && x !== "ver_evento")).toBe(false);
     const semUi = (await listTools(tOrg, SEM_UI)).map((t) => t.name);
     for (const f of ["registrar_evento", "registrar_publicar_evento", "registrar_despublicar_evento"]) expect(semUi).toContain(f);
   });
@@ -105,7 +106,12 @@ describe("criar, publicar e despublicar", () => {
   it("com inscrições, não despublica; sem, despublica e sai da vitrine", async () => {
     const r = await callTool(tOrg, "salvar_despublicar_evento", { evento: id });
     expect(r.isError).toBe(true);
-    await db().from("ev_inscricoes").update({ situacao: "cancelada", cancelada_em: new Date().toISOString(), cancelada_por: "participante" }).eq("evento_id", id);
+    // A situação só muda pelas funções (ev_tg_situacao_inscricao, 8.5): a organização cancela uma a uma.
+    const { data: ativas } = await db().from("ev_inscricoes").select("id").eq("evento_id", id).in("situacao", ["confirmada", "lista_espera", "pendente_email"]);
+    for (const i of ativas ?? []) {
+      const { error } = await db().rpc("ev_fn_cancelar_inscricao", { p_inscricao: i.id, p_por: "organizacao", p_usuario: organizadora.id, p_trilha_origem: "formulario" });
+      expect(error).toBeNull();
+    }
     const ok = await callTool(tOrg, "salvar_despublicar_evento", { evento: id });
     expect(ok.isError).toBeFalsy();
     expect(await getPublicEvent(slug)).toBeNull();

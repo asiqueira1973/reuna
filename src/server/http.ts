@@ -39,6 +39,13 @@ const STATUS: Record<string, number> = {
   evento_nao_rascunho: 409,
   evento_nao_publicado: 409,
   evento_com_inscricoes: 409,
+  evento_indisponivel: 409,
+  inscricoes_ainda_fechadas: 409,
+  inscricoes_encerradas: 409,
+  esgotado: 409,
+  inscricao_inativa: 409,
+  cancelamento_encerrado: 409,
+  situacao_protegida: 500,
 };
 
 // Erro de campos do formulário (13.2): cada campo com o código da copy.

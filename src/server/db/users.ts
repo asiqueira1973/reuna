@@ -36,5 +36,8 @@ export async function enterUser(identity: { sub: string; email: string; name: st
   });
   if (error) throw error;
   const r = data as { usuario_id: string; novo: boolean };
+  // Inscrições feitas sem conta com este e-mail (verificado pelo Google) passam a ser dele (11.9).
+  const { error: e2 } = await db().rpc("ev_fn_vincula_inscricoes", { p_usuario: r.usuario_id });
+  if (e2) throw e2;
   return { usuarioId: r.usuario_id, novo: r.novo };
 }
