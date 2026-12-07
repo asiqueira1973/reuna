@@ -386,9 +386,9 @@ Inclui os formulários `conexoes` e `organizacao` (trazidos do 8.3 para testar o
 
 ### 8.3 Organização e equipe
 Formulário `equipe` (convidar, mudar papel, remover, reenviar e cancelar convite; sem prévia), consulta `listar_equipe`, fila de e-mail (`ev_notificacoes`, primeiro e-mail: `convite_membro`); `/convite/{token}`, `/convite/aceito`; `/o/{slug}` (a lista de eventos entra no 8.4). (`organizacao` e `conexoes` foram feitos no 8.2.)
-- [ ] Último administrador não sai nem é rebaixado (pgTAP).
-- [ ] Convite só aceito pelo e-mail convidado; vence em 7 dias.
-- [ ] Membro removido: a próxima chamada com `organizar` dá 403 (`requireToken`); no `/mcp`, as ferramentas do organizador somem e chamá-las é recusado.
+- [x] Último administrador não sai nem é rebaixado (pgTAP).
+- [x] Convite só aceito pelo e-mail convidado; vence em 7 dias.
+- [x] Membro removido: a próxima chamada com `organizar` dá 403 (`requireToken`); no `/mcp`, as ferramentas do organizador somem e chamá-las é recusado.
 
 ### 8.4 Eventos e página pública
 Formulários `evento` (com perguntas), `publicar_evento`, `despublicar_evento`; `/e/{slug}`.

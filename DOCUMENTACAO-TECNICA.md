@@ -5,7 +5,7 @@ Descreve o sistema como está (spec seção 19). Atualizada no mesmo commit de c
 ## Estado: épico 8.3 (equipe, convites e página da organização)
 
 ### 1. Modelo de dados
-Migration `supabase/migrations/20261206230000_ev_fundacao.sql`; espelho em `supabase/schema.sql`. Aplicada no Producao 01 em 07/12/2026 (`apply_migration`, nome `ev_fundacao`). 8.2: `20261207120000_ev_conector.sql` e `20261207130000_ev_conector_ui.sql` (aplicadas no Producao 01 em 07/12/2026). 8.3: `20261207140000_ev_equipe.sql` (ainda só local).
+Migration `supabase/migrations/20261206230000_ev_fundacao.sql`; espelho em `supabase/schema.sql`. Aplicada no Producao 01 em 07/12/2026 (`apply_migration`, nome `ev_fundacao`). 8.2: `20261207120000_ev_conector.sql` e `20261207130000_ev_conector_ui.sql` (aplicadas no Producao 01 em 07/12/2026). 8.3: `20261207140000_ev_equipe.sql` (aplicada no Producao 01 em 07/12/2026).
 
 | Tabela | Para quê |
 |---|---|
