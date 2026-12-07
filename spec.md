@@ -302,7 +302,7 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 
 **`ev_mensagens`** — `id` uuid pk · `evento_id` · `enviada_por` → ev_usuarios · `publico` ev_publico_mensagem · `assunto` text (até 120) · `corpo` text (até 5.000) · `total_destinatarios` int · `criado_em`.
 
-**`ev_notificacoes`** (fila de e-mail) — `id` uuid pk · `tipo` text · `email` citext · `inscricao_id` nulo (e-mail de equipe ou alerta) · `organizacao_id` nulo (alerta da instância) · `assunto` text · `corpo_html` text nulo (apagado após 30 dias, 11.27) · `anexo_ics` text nulo (só confirmação) · `chave_idempotencia` text unique · `situacao` ev_situacao_notificacao default `pendente` · `tentativas` smallint default 0 · `enviada_em` nulo · `erro` text nulo · `criado_em`.
+**`ev_notificacoes`** (fila de e-mail) — `id` uuid pk · `tipo` text · `email` citext · `inscricao_id` nulo (e-mail de equipe ou alerta) · `organizacao_id` nulo (alerta da instância) · `assunto` text · `corpo_html` e `corpo_texto` text nulos (o corpo leva link com token: apagados assim que o e-mail sai ou na 5ª falha; acrescentado no 8.3, mais estrito que os 30 dias da 11.27) · `anexo_ics` text nulo (só confirmação) · `remetente_nome` text nulo (nulo = e-mail da instância; senão "{organização} via Reuna") · `reply_to` citext nulo · `chave_idempotencia` text unique · `situacao` ev_situacao_notificacao default `pendente` · `tentativas` smallint default 0 (na 5ª falha fica `falhou` e não é mais retentada) · `enviada_em` nulo · `erro` text nulo (só o código) · `criado_em`.
 
 **`ev_oauth_clientes`** — `id` uuid pk · `client_id` text unique (uuid para DCR, URL para CIMD) · `tipo` ev_tipo_cliente · `nome` text · `redirect_uris` text[] · `buscado_em` nulo (só CIMD) · `cache_ate` nulo (só CIMD: validade do cache pelo `Cache-Control`, até 24 h; acrescentado no 8.2) · `criado_em`.
 
@@ -346,6 +346,11 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_registra_ui_cliente(credencial, ui)` | função (8.2) | Guarda o que o cliente disse no `initialize` sobre formulários (13.4) |
 | `ev_fn_conta_limite(chave, acao, janela_s, max)` | função (8.2) | Conta numa janela fixa de `ev_limites` e diz se ainda está dentro do limite |
 | `ev_fn_edita_organizacao(usuario, organizacao, nome, slug, email_contato, descricao, origem)` | função (8.2) | Só administrador (`papel_insuficiente`); `slug_em_uso`; trilha `organizacao_editada` com os campos mudados (sem valores), ator `agente` quando a origem é `mcp` |
+| `ev_fn_convida_membro(usuario, organizacao, email, papel, token_hash, validade_s, max_pendentes)` | função (8.3) | Só administrador; `ja_membro` (e-mail de membro ativo); cancela o convite pendente anterior do mesmo e-mail (vale como reenviar); `limite_convites` (20 pendentes). Trilha `membro_convidado` com o papel, sem e-mail |
+| `ev_fn_cancela_convite(usuario, organizacao, convite)` | função (8.3) | Só administrador; `convite_invalido` se não está pendente. Trilha `convite_cancelado` |
+| `ev_fn_aceita_convite(usuario, token_hash)` | função (8.3) | `convite_invalido` (usado, cancelado, inexistente ou de organização excluída), `convite_vencido` (7 dias), `convite_outro_email`, `usuario_invalido`; cria o membro com o papel do convite (quem já é membro só marca o convite). Trilha `membro_entrou`, origem `web`. Devolve o slug |
+| `ev_fn_muda_papel(usuario, organizacao, membro, papel)` | função (8.3) | Só administrador; `membro_invalido`; o trigger guarda o último administrador. Trilha `papel_mudado` |
+| `ev_fn_remove_membro(usuario, organizacao, membro)` | função (8.3) | Só administrador; soft delete; `membro_invalido`; o trigger guarda o último administrador. Trilha `membro_removido` |
 
 ### 7.6 Seed e migrations
 Sem seed de dados. Migrations em `supabase/migrations/AAAAMMDDHHMMSS_ev_<assunto>.sql`, só objetos `ev_`. Migration versionada não se edita. No remoto, só pelo `apply_migration`, depois do ok do Alexandre, e com `get_advisors` logo depois. `supabase/schema.sql` gerado do banco local.
@@ -379,7 +384,7 @@ Inclui os formulários `conexoes` e `organizacao` (trazidos do 8.3 para testar o
 - [x] Prévia com token (13.5) funciona num cliente simulado sem MCP Apps.
 
 ### 8.3 Organização e equipe
-Formulário `equipe` (convidar, mudar papel, remover); `/convite/{token}`; `/o/{slug}`. (`organizacao` e `conexoes` foram feitos no 8.2.)
+Formulário `equipe` (convidar, mudar papel, remover, reenviar e cancelar convite; sem prévia), consulta `listar_equipe`, fila de e-mail (`ev_notificacoes`, primeiro e-mail: `convite_membro`); `/convite/{token}`, `/convite/aceito`; `/o/{slug}` (a lista de eventos entra no 8.4). (`organizacao` e `conexoes` foram feitos no 8.2.)
 - [ ] Último administrador não sai nem é rebaixado (pgTAP).
 - [ ] Convite só aceito pelo e-mail convidado; vence em 7 dias.
 - [ ] Membro removido: a próxima chamada com `organizar` dá 403.

@@ -214,7 +214,10 @@ Table ev_notificacoes {
   organizacao_id uuid
   assunto text [not null]
   corpo_html text
+  corpo_texto text
   anexo_ics text
+  remetente_nome text
+  reply_to citext
   chave_idempotencia text [not null, unique]
   situacao ev_situacao_notificacao [not null, default: 'pendente']
   tentativas smallint [not null, default: 0]
