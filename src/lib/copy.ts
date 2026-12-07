@@ -214,7 +214,6 @@ export const COPY_PAGINA_INSCRICAO = {
   pendente: (email: string) => `Falta um passo: abra o link que mandamos para ${email} em até 30 minutos para garantir a vaga.`,
   pendenteEspera: (email: string) => `Falta um passo: abra o link que mandamos para ${email} em até 30 minutos para entrar na lista de espera.`,
   naoChegou: "Não chegou? Veja a caixa de spam ou use \"Perdi meu ingresso\" abaixo.",
-  ouAssistente: "Ou peça ao seu assistente:",
   perdi: {
     titulo: "Perdi meu ingresso",
     texto: "Informe o e-mail da inscrição. Se houver inscrição neste evento, mandamos os links de novo.",

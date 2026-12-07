@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import { cacheLife, cacheTag } from "next/cache";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { COPY_EVENTO, COPY_PAGINA_INSCRICAO, FUSO_ROTULO, NOME_PRODUTO } from "@/lib/copy";
+import { COPY_EVENTO, FUSO_ROTULO, NOME_PRODUTO } from "@/lib/copy";
 import { dataCurta, periodoPorExtenso } from "@/lib/datas";
 import { EVENTO_CACHE_S, EVENTO_SLUG, FUSO_PADRAO } from "@/lib/limits";
 import { Markdown, textoPuro } from "@/lib/markdown";
@@ -136,7 +136,6 @@ async function Evento({ params }: Props) {
             siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || null}
           />
           <div className={styles.como}>
-            <p>{COPY_PAGINA_INSCRICAO.ouAssistente}</p>
             <p>{COPY_EVENTO.peloAssistente(url)}</p>
           </div>
         </section>
