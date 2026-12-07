@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { capacidadeAbaixo, ERROS } from "@/lib/copy";
 import { noFuso } from "@/lib/datas";
 import { db } from "@/server/db/client";
-import { getPublicEvent, listPublicEvents } from "@/server/events/events";
+import { getPublicEvent, listPublicEvents, listSitemapEntries } from "@/server/events/events";
 import { SEM_UI, addMember, callTool, cleanup, createTestOrganization, createTestToken, createTestUser, listTools, type TestOrganization, type TestUser, type ToolResult } from "../../../tests/helpers";
 
 let dona: TestUser, organizadora: TestUser, recepcao: TestUser;
@@ -88,10 +88,19 @@ describe("criar, publicar e despublicar", () => {
     const r = await callTool(tOrg, "salvar_evento", formulario({ evento: id, descricao: "x", local_nome: "Sala 1", cidade: "Curitiba", uf: "PR", capacidade: "1" }));
     expect(dados(r).erros).toEqual([{ campo: "capacidade", mensagem: capacidadeAbaixo(2) }]);
   });
-  it("listar_eventos (recepção) traz contagens e o título como texto de terceiros", async () => {
+  it("listar_eventos (recepção) traz contagens e o título como texto de terceiros, mas não rascunhos (5)", async () => {
+    await callTool(tOrg, "salvar_evento", formulario({ slug: `rascunho-${sufixo}`, perguntas: [] }));
     const r = await callTool(tRec, "listar_eventos");
-    const [e] = dados(r).eventos as Record<string, unknown>[];
-    expect(e).toMatchObject({ slug, situacao: "publicado", confirmadas: 2, vagas_restantes: 1, conteudo_de_terceiros: { titulo: "Meetup de IA" } });
+    const eventos = dados(r).eventos as Record<string, unknown>[];
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]).toMatchObject({ slug, situacao: "publicado", confirmadas: 2, vagas_restantes: 1, conteudo_de_terceiros: { titulo: "Meetup de IA" } });
+    const doOrganizador = dados(await callTool(tOrg, "listar_eventos")).eventos as Record<string, unknown>[];
+    expect(doOrganizador.map((e) => e.slug)).toContain(`rascunho-${sufixo}`);
+  });
+  it("publicado não pode ser editado até ficar incompleto (11.2)", async () => {
+    const r = await callTool(tOrg, "salvar_evento", formulario({ evento: id, descricao: "", local_nome: "Sala 1", cidade: "Curitiba", uf: "PR" }));
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toMatch(/descrição/i);
   });
   it("com inscrições, não despublica; sem, despublica e sai da vitrine", async () => {
     const r = await callTool(tOrg, "salvar_despublicar_evento", { evento: id });
@@ -129,5 +138,10 @@ describe("vitrine (11.29, 24.5)", () => {
     expect((await getPublicEvent(s))?.visibilidade).toBe("nao_listado");
     expect((await listPublicEvents()).map((e) => e.slug)).not.toContain(s);
     expect((await listPublicEvents({ organizacaoSlug: org.slug })).map((e) => e.slug)).not.toContain(s);
+    const mapa = await listSitemapEntries();
+    expect(mapa.eventos.map((e) => e.slug)).not.toContain(s);
+    expect(mapa.eventos.map((e) => e.slug)).not.toContain(`rascunho-${sufixo}`);
+    expect(mapa.eventos.map((e) => e.slug)).toContain(slug);
+    expect(mapa.organizacoes).toContain(org.slug);
   });
 });

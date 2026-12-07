@@ -609,6 +609,7 @@ declare
   v_tem_resposta boolean;
   v_ids uuid[] := '{}';
   v_opcoes text[];
+  v_falta text[];
 begin
   perform public.ev_fn_exige_organizador(p_usuario, p_organizacao);
   if p_origem not in ('formulario', 'mcp') then
@@ -661,6 +662,20 @@ begin
       visibilidade = coalesce((p_dados->>'visibilidade')::public.ev_visibilidade, 'nao_listado')
      where id = p_evento;
     v_id := p_evento;
+    -- Publicado continua completo (11.2): descrição e local (presencial) ou link (online). O início
+    -- no passado não entra aqui: um evento em andamento ainda pode ser corrigido.
+    if v_e.situacao = 'publicado' then
+      select * into v_e from public.ev_eventos where id = p_evento;
+      v_falta := '{}';
+      if pg_catalog.btrim(v_e.descricao) = '' then v_falta := pg_catalog.array_append(v_falta, 'descricao'); end if;
+      if v_e.formato = 'presencial' and (coalesce(pg_catalog.btrim(v_e.local_nome), '') = '' or coalesce(pg_catalog.btrim(v_e.cidade), '') = '' or v_e.uf is null) then
+        v_falta := pg_catalog.array_append(v_falta, 'local');
+      end if;
+      if v_e.formato = 'online' and v_e.link_online is null then v_falta := pg_catalog.array_append(v_falta, 'link_online'); end if;
+      if pg_catalog.cardinality(v_falta) > 0 then
+        raise exception 'evento_incompleto' using errcode = 'P0001', detail = pg_catalog.array_to_string(v_falta, ',');
+      end if;
+    end if;
     perform public.ev_fn_registra_trilha(p_organizacao, v_id, null, 'evento_editado',
       case when p_origem = 'mcp' then 'agente' else 'usuario' end, p_usuario, p_origem, '{}'::jsonb);
   end if;

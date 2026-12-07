@@ -2,7 +2,7 @@
 -- abaixo das ocupadas, publicar só completo e despublicar só sem inscrições, papel mínimo.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 select public.ev_fn_entra_usuario('sub-eva', 'eva@teste.dev', 'Eva');
 select public.ev_fn_entra_usuario('sub-rui', 'rui@teste.dev', 'Rui');
@@ -46,6 +46,9 @@ select ok((select situacao = 'publicado' and publicado_em is not null from publi
 select is((select ator_tipo from public.ev_trilha where evento_id = (select v from t where k = 'ev') and tipo = 'evento_publicado'), 'agente', 'pela prévia, o ator é o agente');
 select throws_ok($$ select public.ev_fn_publica_evento((select v from t where k = 'eva'), (select v from t where k = 'org'), (select v from t where k = 'ev'), 'formulario') $$,
   'P0001', 'evento_nao_rascunho', 'não publica duas vezes');
+select throws_ok($$ select public.ev_fn_salva_evento((select v from t where k = 'eva'), (select v from t where k = 'org'), (select v from t where k = 'ev'),
+                    (select v from d where k = 'base') || '{"local_nome":"Sala 1","cidade":"Curitiba","uf":"PR"}',
+                    (select v from d where k = 'perguntas'), 'formulario') $$, 'P0001', 'evento_incompleto', 'publicado não fica sem descrição (11.2)');
 
 -- capacidade (11.18)
 insert into public.ev_inscricoes (evento_id, nome, email, situacao, origem) values

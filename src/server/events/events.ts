@@ -51,6 +51,12 @@ export function checklistPublicacao(e: Pick<Evento, "descricao" | "inicio_em" | 
   return falta;
 }
 
+// evento_incompleto do banco (DETAIL = csv do que falta) vira o erro do campo com a lista (11.2).
+function incompleto(details: unknown): CamposInvalidos {
+  const falta = String(details ?? "").split(",").filter(Boolean).map((k) => CHECKLIST_PUBLICACAO[k] ?? k);
+  return new CamposInvalidos([{ campo: "evento", codigo: "evento_incompleto", mensagem: [ERROS.evento_incompleto, ...falta].join(" ") }]);
+}
+
 // Grava (cria ou edita) pelo banco. Recebe: quem, organização, o formulário validado e a origem.
 // Devolve: id e slug. Erros do banco viram erro do campo certo; capacidade abaixo leva o número.
 export async function saveEvent(usuarioId: string, org: { id: string; slug: string }, form: FormEvento, origem: Origem): Promise<{ id: string; slug: string; novo: boolean }> {
@@ -77,7 +83,9 @@ export async function saveEvent(usuarioId: string, org: { id: string; slug: stri
   if (error) {
     const codigo = errorCode(error);
     if (codigo === "capacidade_abaixo") throw new CamposInvalidos([{ campo: "capacidade", codigo, mensagem: capacidadeAbaixo(Number(error.details) || 0) }]);
-    if (codigo === "slug_evento_em_uso") throw new CamposInvalidos([{ campo: "slug", codigo }]);
+    // 23505: dois pedidos com o mesmo slug ao mesmo tempo; o segundo esbarra no índice único.
+    if (codigo === "slug_evento_em_uso" || error.code === "23505") throw new CamposInvalidos([{ campo: "slug", codigo: "slug_evento_em_uso" }]);
+    if (codigo === "evento_incompleto") throw incompleto(error.details);
     if (codigo === "nao_encontrado") throw new CamposInvalidos([{ campo: "evento", codigo: "evento_invalido" }]);
     throw error;
   }
@@ -93,10 +101,7 @@ export async function setPublished(publicar: boolean, usuarioId: string, org: { 
   if (error) {
     const codigo = errorCode(error);
     // O banco diz o que falta (csv); a mensagem lista os itens do checklist (11.2).
-    if (codigo === "evento_incompleto") {
-      const falta = String(error.details ?? "").split(",").filter(Boolean).map((k) => CHECKLIST_PUBLICACAO[k] ?? k);
-      throw new CamposInvalidos([{ campo: "evento", codigo, mensagem: [ERROS.evento_incompleto, ...falta].join(" ") }]);
-    }
+    if (codigo === "evento_incompleto") throw incompleto(error.details);
     if (codigo === "evento_nao_rascunho" || codigo === "evento_nao_publicado" || codigo === "evento_com_inscricoes") throw new CamposInvalidos([{ campo: "evento", codigo }]);
     throw error;
   }
@@ -162,7 +167,7 @@ export async function getPublicEvent(slug: string): Promise<EventoPublico | null
 }
 
 // Vitrine (11.29, 24.5): publicado + público. Com organização, só os que não terminaram (/o/{slug}).
-export async function listPublicEvents(opts: { organizacaoSlug?: string; futuros?: boolean } = {}): Promise<Pick<Evento, "slug" | "titulo" | "inicio_em" | "fim_em" | "fuso" | "formato" | "cidade" | "uf" | "atualizado_em">[]> {
+export async function listPublicEvents(opts: { organizacaoSlug?: string; futuros?: boolean; agora?: Date } = {}): Promise<Pick<Evento, "slug" | "titulo" | "inicio_em" | "fim_em" | "fuso" | "formato" | "cidade" | "uf" | "atualizado_em">[]> {
   let q = db()
     .from("ev_eventos")
     .select("slug, titulo, inicio_em, fim_em, fuso, formato, cidade, uf, atualizado_em, ev_organizacoes!inner(slug, excluida_em)")
@@ -172,7 +177,7 @@ export async function listPublicEvents(opts: { organizacaoSlug?: string; futuros
     .order("inicio_em", { ascending: true })
     .limit(1000);
   if (opts.organizacaoSlug) q = q.eq("ev_organizacoes.slug", opts.organizacaoSlug);
-  if (opts.futuros) q = q.gt("fim_em", new Date().toISOString());
+  if (opts.futuros) q = q.gt("fim_em", (opts.agora ?? new Date()).toISOString());
   const { data, error } = await q;
   if (error) throw error;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- tira o join da resposta
@@ -195,4 +200,19 @@ export function estadoPublico(e: Pick<Evento, "situacao" | "fim_em" | "inicio_em
   const vagas = Math.max(0, e.capacidade - e.ocupadas);
   if (vagas > 0) return { tipo: "aberto", vagas };
   return e.lista_espera_ativa ? { tipo: "espera", vagas: 0 } : { tipo: "esgotado" };
+}
+
+// Entradas do sitemap (17, 11.29): eventos publicados e públicos de organizações ativas e as páginas
+// dessas organizações. Rascunho, não listado, cancelado e encerrado nunca entram.
+export async function listSitemapEntries(): Promise<{ eventos: { slug: string; atualizado_em: string }[]; organizacoes: string[] }> {
+  const { data, error } = await db()
+    .from("ev_eventos")
+    .select("slug, atualizado_em, ev_organizacoes!inner(slug, excluida_em)")
+    .eq("situacao", "publicado")
+    .eq("visibilidade", "publico")
+    .is("ev_organizacoes.excluida_em", null)
+    .order("inicio_em", { ascending: true })
+    .limit(5000);
+  if (error) throw error;
+  return { eventos: data.map((e) => ({ slug: e.slug, atualizado_em: e.atualizado_em })), organizacoes: [...new Set(data.map((e) => e.ev_organizacoes.slug))] };
 }

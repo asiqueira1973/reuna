@@ -1,7 +1,10 @@
 // Unidades do 8.4: schema do evento (data e hora no fuso, período, perguntas), estado da página
 // pública (11.3, 11.4, 12), checklist de publicação (11.2) e o texto puro da descrição.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { textoPuro } from "@/lib/markdown";
+import { Markdown, textoPuro } from "@/lib/markdown";
+import { jsonLd } from "./json-ld";
 import { checklistPublicacao, estadoPublico } from "./events";
 import { paraBanco, schemaEvento } from "./schema";
 
@@ -61,5 +64,28 @@ describe("descrição", () => {
   it("texto puro sem marcas e com reticências", () => {
     expect(textoPuro("**Venha** ao [meetup](https://x.dev)\n- um\n- dois")).toBe("Venha ao meetup um dois");
     expect(textoPuro("a".repeat(20), 10)).toBe("aaaaaaaaa…");
+  });
+});
+
+describe("página pública: markdown e Schema.org (17, 20.3)", () => {
+  it("markdown vira elementos, sem HTML cru e com links só https", () => {
+    const html = renderToStaticMarkup(createElement(Markdown, { texto: "<script>alert(1)</script> **forte**\n\n- [ok](https://x.dev)\n- [ruim](javascript:alert(1))" }));
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("<strong>forte</strong>");
+    expect(html).toContain('<a href="https://x.dev" rel="nofollow ugc noopener" target="_blank">ok</a>');
+    expect(html).not.toContain('href="javascript');
+  });
+  it("JSON-LD Event escapa < e nunca leva o link online", () => {
+    const e = {
+      slug: "x", titulo: "</script><b>", descricao: "d", inicio_em: "2027-03-10T22:00:00Z", fim_em: "2027-03-11T00:00:00Z", situacao: "publicado",
+      formato: "online", link_online: "https://segredo.dev/sala", local_nome: null, endereco: null, cidade: null, uf: null, capacidade: 10, ocupadas: 4,
+      organizacao: { nome: "Org", slug: "org", email_contato: "c@o.dev" },
+    } as unknown as Parameters<typeof jsonLd>[0];
+    const ld = jsonLd(e, { tipo: "aberto", vagas: 6 }, "https://site.dev");
+    expect(ld).not.toContain("<");
+    expect(ld).not.toContain("segredo.dev");
+    const o = JSON.parse(ld);
+    expect(o).toMatchObject({ "@type": "Event", name: "</script><b>", remainingAttendeeCapacity: 6, location: { "@type": "VirtualLocation", url: "https://site.dev/e/x" } });
   });
 });

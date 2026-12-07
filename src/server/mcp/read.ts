@@ -51,12 +51,14 @@ export function registrarListarEquipe(server: McpServer, ctx: ToolContext): void
   }, undefined, "organizador");
 }
 
-// listar_eventos (8.4; recepção ou acima): eventos da organização, do mais próximo ao mais distante,
+// listar_eventos (8.4; recepção ou acima; recepção só publicados e encerrados): eventos da organização, do mais próximo ao mais distante,
 // com situação, endereço e contagens. O título é texto de terceiros (20.3).
 export function registrarListarEventos(server: McpServer, ctx: ToolContext): void {
   consulta(server, ctx, "listar_eventos", "organizar", async () => {
     const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-    const eventos = await listOrgEvents(ctx.organizacao!.id);
+    // Recepção vê só publicados e encerrados (matriz da seção 5); os demais papéis, todos.
+    const todos = await listOrgEvents(ctx.organizacao!.id);
+    const eventos = ctx.papel === "recepcao" ? todos.filter((e) => e.situacao === "publicado" || e.situacao === "encerrado") : todos;
     return {
       eventos: eventos.map((e) => ({
         id: e.id,
