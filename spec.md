@@ -215,8 +215,8 @@ Igual ao Vaga Aberta (6.1 de lá), trocando `rs_` por `ev_`: só Google, `google
 ### 6.2 Participante sem conta (página)
 - Inscreve-se em `/e/{slug}` com nome, e-mail e respostas. A inscrição nasce `pendente_email` e **segura a vaga por 30 minutos** (regra 11.6).
 - Recebe e-mail com `/confirmar/{token}` (32 bytes; banco guarda só o SHA-256; vale 30 min). Ao abrir, a inscrição vira `confirmada` ou `lista_espera`, e chega o e-mail do ingresso.
-- O **link do ingresso** `/i/{token}` (32 bytes, só o hash no banco) é a credencial dessa inscrição: mostra o QR, cancela e baixa o .ics. `noindex`, `Referrer-Policy: no-referrer`.
-- "Perdi meu ingresso": na página do evento, o e-mail recebe de novo os links das inscrições **daquele evento** (resposta sempre igual, exista ou não).
+- O **link do ingresso** `/i/{token}` (32 bytes, só o hash no banco) é a credencial dessa inscrição: mostra o QR, cancela e baixa o .ics. `noindex`, `Referrer-Policy: same-origin` (o token não sai para outros sites e o POST dos botões leva o Origin do próprio site).
+- "Perdi meu ingresso": na página do evento, o e-mail recebe o link `/novo-ingresso/{token}` (30 min) da inscrição **daquele evento** (resposta sempre igual, exista ou não). O ingresso só troca quando a pessoa abre esse link e clica no botão; até lá, o antigo vale. Pendente recebe direto o link de confirmação novo.
 - Botão opcional "Inscrever com Google" na página: pula a confirmação de e-mail e liga a inscrição ao usuário.
 - Se a pessoa depois entrar com Google pelo agente usando o mesmo e-mail, as inscrições feitas pela página passam a aparecer em `minhas_inscricoes` (ligação por e-mail verificado, regra 11.9).
 
@@ -296,7 +296,7 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 
 **`ev_perguntas`** — `id` uuid pk · `evento_id` · `ordem` smallint (1–5) · `texto` text (até 200) · `tipo` ev_tipo_pergunta · `opcoes` text[] nulo (só em `escolha_unica`, 2–10 opções) · `obrigatoria` bool default false · `arquivada_em` nulo (ativa; pergunta com resposta é arquivada, não apagada). Único (`evento_id`, `ordem`) onde ativa.
 
-**`ev_inscricoes`** — `id` uuid pk · `evento_id` · `usuario_id` → ev_usuarios nulo (inscrição pela página sem Google) · `nome` text (2–120) · `email` citext · `situacao` ev_situacao_inscricao · `posicao_espera` int nulo (fora da espera) · `origem` ev_origem_inscricao · `ingresso_token_hash` text unique nulo (antes de confirmar o e-mail) · `ingresso_versao` int default 1 · `email_token_hash` text nulo (só em `pendente_email`) · `pendente_ate` timestamptz nulo (só em `pendente_email`) · `segura_vaga` bool nulo (só em `pendente_email`: true se havia vaga; false se vai para a espera ao confirmar) · `confirmada_em` nulo · `checkin_em` nulo (não entrou) · `checkin_por` → ev_usuarios nulo · `cancelada_em` nulo · `cancelada_por` ev_cancelada_por nulo · `criado_em` · `atualizado_em` · `anonimizada_em` nulo. Único parcial (`evento_id`, `email`) onde `situacao in ('pendente_email','confirmada','lista_espera')`. Índices: (`evento_id`, `situacao`, `posicao_espera`); (`usuario_id`); (`email`).
+**`ev_inscricoes`** — `id` uuid pk · `evento_id` · `usuario_id` → ev_usuarios nulo (inscrição pela página sem Google) · `nome` text (2–120) · `email` citext · `situacao` ev_situacao_inscricao · `posicao_espera` int nulo (fora da espera) · `origem` ev_origem_inscricao · `ingresso_token_hash` text unique nulo (antes de confirmar o e-mail) · `ingresso_versao` int default 1 · `email_token_hash` text nulo (só em `pendente_email`) · `reemissao_token_hash` text unique nulo (nenhum pedido de ingresso novo em aberto; 8.6) · `reemissao_ate` timestamptz nulo (idem) · `pendente_ate` timestamptz nulo (só em `pendente_email`) · `segura_vaga` bool nulo (só em `pendente_email`: true se havia vaga; false se vai para a espera ao confirmar) · `confirmada_em` nulo · `checkin_em` nulo (não entrou) · `checkin_por` → ev_usuarios nulo · `cancelada_em` nulo · `cancelada_por` ev_cancelada_por nulo · `criado_em` · `atualizado_em` · `anonimizada_em` nulo. Único parcial (`evento_id`, `email`) onde `situacao in ('pendente_email','confirmada','lista_espera')`. Índices: (`evento_id`, `situacao`, `posicao_espera`); (`usuario_id`); (`email`).
 
 **`ev_respostas`** — `inscricao_id` · `pergunta_id` · `valor` text (até 500). PK (`inscricao_id`, `pergunta_id`).
 
@@ -332,7 +332,10 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_novo_token()` | função (8.5) | Token do ingresso (11.10) e o SHA-256; o servidor manda o token só no e-mail |
 | `ev_fn_promove_espera(evento, trilha_origem)` | função (8.5) | Com o evento travado, promove a menor posição enquanto houver vaga; devolve os promovidos com o token |
 | `ev_fn_vincula_inscricoes(usuario)` | função (8.5) | Liga as inscrições sem dono com o mesmo e-mail (11.9); no login e em `minhas_inscricoes` |
-| `ev_fn_confirmar_email(token_hash)` | função | Pendente válida com `segura_vaga` vira `confirmada`; sem `segura_vaga`, trava o evento e vira `confirmada` se abriu vaga ou `lista_espera` com a próxima posição; vencida devolve `expirado` |
+| `ev_fn_confirmar_email(token_hash)` | função (8.6) | Pendente válida com `segura_vaga` vira `confirmada`; sem `segura_vaga`, trava o evento e vira `confirmada` se abriu vaga (e ninguém espera) ou `lista_espera` com a próxima posição; vencida devolve `expirado`; espera desligada no meio do caminho, `esgotado` (vira `expirada`). Toda confirmação ganha token de ingresso, também a espera (para o `/i`). Devolve o resultado em vez de erro |
+| `ev_fn_novo_ingresso(inscricao)` | função (8.6) | Confirmada ou espera ganha token novo (`ingresso_versao + 1`, o antigo deixa de valer), chamada só por `ev_fn_reemite_ingresso`; pendente no prazo ganha link de confirmação novo ("Perdi meu ingresso" e inscrição repetida) |
+| `ev_fn_pede_reemissao(inscricao, token_hash)` / `ev_fn_reemite_ingresso(token_hash)` | função (8.6) | "Perdi meu ingresso": o pedido grava só o hash do link `/novo-ingresso` (30 min) e não troca o ingresso; o clique, no prazo, troca (`ev_fn_novo_ingresso`) e apaga o pedido |
+| `ev_fn_cancelar_por_ingresso(token_hash)` | função (8.6) | Cancelar pelo link `/i`: mesma regra 11.8 do participante; promove na mesma transação |
 | `ev_fn_cancelar_inscricao(inscricao, por, usuario, trilha_origem)` | função (8.5) | Trava o evento, confere o dono (participante) ou o papel (organização) e a 11.8, cancela e **na mesma transação** promove o primeiro da espera (11.5); devolve os promovidos com o token para o servidor mandar os e-mails |
 | `ev_fn_preenche_vagas(usuario, organizacao, evento, trilha_origem)` | função (8.5) | Depois de `ev_fn_salva_evento` (que recusa capacidade abaixo das ocupadas, 11.4) aumentar a capacidade de um publicado, promove da espera até encher (11.18) |
 | `ev_fn_checkin(evento_id, token_hash \| inscricao_id, membro)` | função | `update … set checkin_em = now() where checkin_em is null and situacao = 'confirmada' returning`; se não atualizou, devolve o motivo (`ja_entrou` com hora e quem fez, `nao_confirmada`, `outro_evento`, `nao_encontrado`) |
@@ -488,6 +491,7 @@ Cada página existe porque **não cabe no chat**. Sem motivo, não existe.
 | `/convite/aceito` | convidado | Fim do aceite, fora do chat: explica como conectar o assistente com "Organizar eventos" para a organização nova |
 | `/e/{slug}` | público | Quem não usa agente se inscreve aqui; link compartilhável em redes; SEO |
 | `/confirmar/{token}` | participante sem conta | Prova a posse do e-mail; o clique vem do e-mail |
+| `/novo-ingresso/{token}` | participante sem conta | "Perdi meu ingresso": o ingresso só troca pelo clique de quem tem o e-mail (8.6) |
 | `/i/{token}` | participante | Mostrar o QR na porta sem depender do chat (sinal fraco, agente lento, sem conta); .ics |
 | `/o/{slug}` | público | Lista de eventos públicos da organização; link na bio do organizador |
 | `/checkin/{evento}` | recepção | **Câmera**: formulário no chat roda em iframe sem acesso garantido à câmera; leitura contínua e rápida |
@@ -520,7 +524,7 @@ Cada página existe porque **não cabe no chat**. Sem motivo, não existe.
 | 11.1 | Evento é gratuito; nenhum campo de preço existe | modelo |
 | 11.2 | Publicar exige título, descrição, data futura, capacidade e local (presencial) ou link (online) | servidor (zod) + função |
 | 11.3 | Inscrição aberta = evento `publicado`, agora entre `inscricoes_abrem_em` (ou publicação) e `inscricoes_fecham_em` (ou `inicio_em`) | `ev_fn_inscrever` |
-| 11.4 | **Ocupadas = `confirmada` + `pendente_email` com `segura_vaga`.** Nova inscrição só confirma se ocupadas < capacidade, contado com a linha do evento travada (`for update`). Sem vaga: espera com posição = maior posição + 1; espera desligada: `esgotado` | banco |
+| 11.4 | **Ocupadas = `confirmada` + `pendente_email` com `segura_vaga` ainda no prazo.** Nova inscrição só confirma se ocupadas < capacidade, contado com a linha do evento travada (`for update`). Sem vaga: espera com posição = maior posição + 1; espera desligada: `esgotado` | banco |
 | 11.5 | Vaga liberada (cancelamento, expiração, aumento de capacidade) promove a menor `posicao_espera`, na mesma transação, para `confirmada`, com e-mail e novo ingresso. Promoção automática, sem pedir confirmação (assunção 24.6) | banco |
 | 11.6 | `pendente_email` vale 30 min (com `segura_vaga`, a vaga fica reservada nesse tempo); depois vira `expirada` | banco + faxina |
 | 11.7 | Uma inscrição ativa por e-mail por evento. Repetir devolve a existente (idempotente) | índice único + função |
@@ -573,7 +577,7 @@ confirmada | lista_espera | pendente_email ─cancelar─▶ cancelada
 ## 13. Contratos de API e ferramentas MCP
 
 ### 13.1 Rotas internas
-`/api/auth/google/callback`, `/oauth/{autorizar,token,registrar}`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/mcp`, `POST /api/publico/eventos/{slug}/inscricoes` (Turnstile), `POST /api/publico/eventos/{slug}/reenviar`, `GET /confirmar/{token}`, `POST /api/ingresso/{token}/cancelar`, `GET /api/ingresso/{token}/ics`, `GET /api/ingresso/{token}/qr.svg`, `POST /api/checkin` (sessão + membro), `GET /api/cron/diario` (Bearer `CRON_SECRET`). Erros: `{ "codigo": "...", "mensagem": "..." }`.
+`/api/auth/google/callback`, `/oauth/{autorizar,token,registrar}`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/mcp`, `POST /api/publico/eventos/{slug}/inscricoes` (Turnstile), `POST /api/publico/eventos/{slug}/reenviar`, `GET /confirmar/{token}` (só mostra) e `POST /confirmar/{token}/enviar` (confirma; 8.6), `GET /novo-ingresso/{token}` (só mostra) e `POST /novo-ingresso/{token}/enviar` (troca o ingresso; 8.6), `POST /api/ingresso/{token}/cancelar`, `GET /api/ingresso/{token}/ics`, `GET /api/ingresso/{token}/qr.svg`, `POST /api/checkin` (sessão + membro), `GET /api/cron/diario` (Bearer `CRON_SECRET`). Erros: `{ "codigo": "...", "mensagem": "..." }`.
 
 ### 13.2 Convenções das ferramentas
 Iguais ao Vaga Aberta (13.3 de lá): nomes em português; descrições em `src/lib/copy.ts`; `readOnlyHint` nas consultas; zod com `.describe()`; visibilidade `["model"]` para C, O, `abrir_formulario_*` e prévia; `["app"]` para `salvar_*` e opções. Texto de terceiros vem em `conteudo_de_terceiros` (20.3). Saída de `salvar_*`: `{ ok, ids, resumo }` ou `{ ok:false, erros }`.
@@ -693,7 +697,7 @@ E-mails: confirmação (com .ics), espera, promoção, pendente de e-mail, cance
 | Navegadores | Safari iOS 17+, Chrome Android atual, desktop atuais |
 | Acessibilidade | WCAG 2.2 AA em páginas e formulários; toque ≥ 44 px |
 | Idioma e datas | pt-BR; "20 de dezembro de 2026, 19h"; fuso do evento mostrado quando diferente de Brasília |
-| SEO | indexáveis: `/`, `/docs/*`, legais, `/o/{slug}`, `/e/{slug}` de eventos públicos publicados (sitemap). `noindex` em `nao_listado`, `/i`, `/confirmar*`, `/checkin`, OAuth |
+| SEO | indexáveis: `/`, `/docs/*`, legais, `/o/{slug}`, `/e/{slug}` de eventos públicos publicados (sitemap). `noindex` em `nao_listado`, `/i`, `/confirmar*`, `/novo-ingresso`, `/checkin`, OAuth |
 | Offline | não suportado (check-in offline na v2) |
 
 ### 17.1 Matriz de compatibilidade por cliente
@@ -773,7 +777,7 @@ O titular exporta (14.2) e exclui (anonimiza) os próprios dados pelo chat ou pe
 - **Robôs e abuso numa inscrição aberta a agentes:** inscrição por agente é bem-vinda, mas sempre de uma pessoa: token ligado a conta Google com e-mail verificado, uma inscrição por e-mail por evento (11.7), limites por usuário (11.14); pela página, Turnstile, confirmação de e-mail e limites por IP (11.15). O organizador vê a origem (`agente`, `pagina`, `equipe`) e pode remover (D). Pendentes sem confirmação expiram e devolvem a vaga, então robô que não confirma e-mail não esgota o evento.
 - **QR:** token aleatório de 256 bits (11.10) não se adivinha nem se forja; só o hash fica no banco, então um vazamento do banco não gera ingressos; uso único garantido por `update … where checkin_em is null` (11.12).
 - **CIMD:** proteções anti-SSRF da 6.4.
-- Cabeçalhos: CSP do Vaga Aberta; `X-Frame-Options: DENY`; `no-referrer` em `/i`, `/confirmar*`; `Permissions-Policy: camera=(self)` só em `/checkin`.
+- Cabeçalhos: CSP do Vaga Aberta; `X-Frame-Options: DENY`; `Referrer-Policy: same-origin` em `/i`, `/confirmar*`, `/novo-ingresso` e `/api/ingresso`; `Permissions-Policy: camera=(self)` só em `/checkin`.
 - Advisors do Supabase (`get_advisors`) após cada DDL, só olhando objetos `ev_`.
 
 ### 20.4 Decreto 13.108/2026

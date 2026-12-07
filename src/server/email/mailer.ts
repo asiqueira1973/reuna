@@ -18,6 +18,8 @@ export type EmailMessage = {
   subject: string;
   html: string;
   text: string;
+  // Anexo .ics (14.3): convite de agenda da inscrição; ausente nos demais e-mails.
+  ics?: string;
 };
 
 export interface Mailer {
@@ -41,7 +43,15 @@ function resendMailer(apiKey: string): Mailer {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: fromHeader(m.fromName), to: [m.to], reply_to: m.replyTo, subject: m.subject, html: m.html, text: m.text }),
+        body: JSON.stringify({
+          from: fromHeader(m.fromName),
+          to: [m.to],
+          reply_to: m.replyTo,
+          subject: m.subject,
+          html: m.html,
+          text: m.text,
+          ...(m.ics ? { attachments: [{ filename: "evento.ics", content: Buffer.from(m.ics, "utf8").toString("base64"), content_type: "text/calendar; charset=utf-8; method=PUBLISH" }] } : {}),
+        }),
         signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`resend_${res.status}`);
@@ -61,6 +71,7 @@ function localMailer(): Mailer {
       const header = `De: ${fromHeader(m.fromName)}\nPara: ${m.to}\nResponder para: ${m.replyTo ?? "-"}\nAssunto: ${m.subject}\n\n`;
       await writeFile(join(dir, `${id}.txt`), header + m.text);
       await writeFile(join(dir, `${id}.html`), `<!-- ${header.replace(/--/g, "- -")} -->\n${m.html}`);
+      if (m.ics) await writeFile(join(dir, `${id}.ics`), m.ics);
       return { id: `local-${id}` };
     },
   };

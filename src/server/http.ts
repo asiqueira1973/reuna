@@ -46,6 +46,11 @@ const STATUS: Record<string, number> = {
   inscricao_inativa: 409,
   cancelamento_encerrado: 409,
   situacao_protegida: 500,
+  turnstile_invalido: 403,
+  confirmacao_invalida: 410,
+  confirmacao_expirada: 410,
+  ingresso_invalido: 404,
+  reemissao_invalida: 410,
 };
 
 // Erro de campos do formulário (13.2): cada campo com o código da copy.
@@ -65,6 +70,9 @@ export function jsonError(codigo: string, status?: number, extra?: Record<string
 // mensagem livre, que pode trazer dado pessoal, seção 20).
 export function errorResponse(e: unknown): Response {
   if (e instanceof DomainError) return jsonError(e.codigo, e.status);
+  if (e instanceof CamposInvalidos) {
+    return jsonError("campos_invalidos", 422, { campos: e.campos.map((c) => ({ campo: c.campo, codigo: c.codigo, mensagem: c.mensagem ?? mensagemDeErro(c.codigo) })) });
+  }
   const codigo = errorCode(e);
   if (codigo in ERROS) return jsonError(codigo);
   console.error("rota_falhou", codigo);

@@ -2,7 +2,7 @@
 // por 60 s (revalidada ao salvar, publicar ou despublicar). Mostra título, organização, quando,
 // onde, vagas restantes e o botão de inscrição; Schema.org Event para a busca. Rascunho e
 // inexistente: 404. Não listado: noindex. Cancelado e encerrado: o aviso no lugar do botão.
-// A inscrição direto pela página é do 8.6: até lá, o botão leva ao trecho "Como se inscrever".
+// Com inscrição aberta (ou espera), o formulário da página (8.6, com Turnstile) e o atalho pelo assistente.
 import type { Metadata } from "next";
 import { cacheLife, cacheTag } from "next/cache";
 import { notFound } from "next/navigation";
@@ -11,21 +11,24 @@ import { COPY_EVENTO, FUSO_ROTULO, NOME_PRODUTO } from "@/lib/copy";
 import { dataCurta, periodoPorExtenso } from "@/lib/datas";
 import { EVENTO_CACHE_S, EVENTO_SLUG, FUSO_PADRAO } from "@/lib/limits";
 import { Markdown, textoPuro } from "@/lib/markdown";
-import { estadoPublico, getPublicEvent, tagEvento, type EstadoPublico, type EventoPublico } from "@/server/events/events";
+import { estadoPublico, getPublicEvent, listQuestions, tagEvento, type EstadoPublico, type EventoPublico } from "@/server/events/events";
 import { jsonLd } from "@/server/events/json-ld";
+import { FormularioInscricao, type PerguntaPublica } from "./FormularioInscricao";
 import styles from "./evento.module.css";
 
 type Props = PageProps<"/e/[slug]">;
 const site = () => process.env.NEXT_PUBLIC_SITE_URL ?? "";
 
 // Evento e estado, guardados por 60 s com a etiqueta do slug (17). Devolve: null para 404.
-async function carregar(slug: string): Promise<{ e: EventoPublico; estado: EstadoPublico } | null> {
+async function carregar(slug: string): Promise<{ e: EventoPublico; estado: EstadoPublico; perguntas: PerguntaPublica[] } | null> {
   "use cache";
   cacheLife({ stale: EVENTO_CACHE_S, revalidate: EVENTO_CACHE_S, expire: 24 * 3600 });
   cacheTag(tagEvento(slug));
   if (!EVENTO_SLUG.test(slug)) return null;
   const e = await getPublicEvent(slug);
-  return e ? { e, estado: estadoPublico(e) } : null;
+  if (!e) return null;
+  const perguntas = (await listQuestions(e.id)).map((p) => ({ id: p.id, texto: p.texto, tipo: p.tipo, opcoes: p.opcoes, obrigatoria: p.obrigatoria }));
+  return { e, estado: estadoPublico(e), perguntas };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -79,7 +82,7 @@ function Chamada({ e, estado }: { e: EventoPublico; estado: EstadoPublico }) {
 async function Evento({ params }: Props) {
   const r = await carregar((await params).slug);
   if (!r) notFound();
-  const { e, estado } = r;
+  const { e, estado, perguntas } = r;
   const url = `${site()}/e/${e.slug}`;
   const inscreve = estado.tipo === "aberto" || estado.tipo === "espera";
   return (
@@ -124,10 +127,17 @@ async function Evento({ params }: Props) {
         </section>
       ) : null}
       {inscreve ? (
-        <section id="inscrever" className={`${styles.section} ${styles.como}`}>
-          <h2 className={styles.h2}>{COPY_EVENTO.comoSeInscrever}</h2>
-          <p>{COPY_EVENTO.peloAssistente(url)}</p>
-          <p className={styles.muted}>{COPY_EVENTO.paginaEmBreve}</p>
+        <section id="inscrever" className={`${styles.section} ${styles.inscrever}`}>
+          <FormularioInscricao
+            slug={e.slug}
+            organizacao={e.organizacao.nome}
+            perguntas={perguntas}
+            espera={estado.tipo === "espera"}
+            siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || null}
+          />
+          <div className={styles.como}>
+            <p>{COPY_EVENTO.peloAssistente(url)}</p>
+          </div>
         </section>
       ) : null}
     </article>

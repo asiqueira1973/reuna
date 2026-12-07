@@ -18,6 +18,14 @@ export function ipKey(req: Request | Headers): string {
   return `ip:${createHmac("sha256", secret).update(clientIp(headers)).digest("hex").slice(0, 32)}`;
 }
 
+// Chave de limite por e-mail (11.15: e-mails de confirmação por hora). Recebe: o e-mail.
+// Devolve: "email:{hmac}" do e-mail em minúsculas, sem guardar o endereço em claro.
+export function emailKey(email: string): string {
+  const secret = process.env.TOKEN_HMAC_SECRET;
+  if (!secret || secret.length < 32) throw new Error("TOKEN_HMAC_SECRET ausente");
+  return `email:${createHmac("sha256", secret).update(email.trim().toLowerCase()).digest("hex").slice(0, 32)}`;
+}
+
 // Conta uma ação e diz se ainda está dentro do limite (ev_fn_conta_limite, janela fixa).
 // Recebe: chave, ação, janela em segundos e o máximo. Devolve: true se pode seguir.
 export async function withinLimit(chave: string, acao: string, janelaS: number, max: number): Promise<boolean> {
