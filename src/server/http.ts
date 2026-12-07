@@ -33,11 +33,17 @@ const STATUS: Record<string, number> = {
   convite_invalido: 410,
   convite_vencido: 410,
   convite_outro_email: 403,
+  slug_evento_em_uso: 409,
+  capacidade_abaixo: 409,
+  evento_fechado: 409,
+  evento_nao_rascunho: 409,
+  evento_nao_publicado: 409,
+  evento_com_inscricoes: 409,
 };
 
 // Erro de campos do formulário (13.2): cada campo com o código da copy.
 export class CamposInvalidos extends Error {
-  constructor(public campos: { campo: string; codigo: string }[]) {
+  constructor(public campos: { campo: string; codigo: string; mensagem?: string }[]) {
     super("campos_invalidos");
   }
 }

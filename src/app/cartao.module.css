@@ -23,3 +23,6 @@
 .hint { font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .input { min-height: var(--tap); padding: 0 12px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; }
 .input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lista { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; border-top: 1px solid var(--hairline); }
+.lista li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--hairline); }
+.lista a { font-size: 16px; font-weight: 600; color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }

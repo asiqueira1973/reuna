@@ -352,6 +352,11 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_aceita_convite(usuario, token_hash)` | função (8.3) | `convite_invalido` (usado, cancelado, inexistente ou de organização excluída), `convite_vencido` (7 dias), `convite_outro_email`, `usuario_invalido`; cria o membro com o papel do convite (quem já é membro só marca o convite). Trilha `membro_entrou`, origem `web`. Devolve o slug |
 | `ev_fn_muda_papel(usuario, organizacao, membro, papel)` | função (8.3) | Só administrador; `membro_invalido`; o trigger guarda o último administrador. Trilha `papel_mudado` |
 | `ev_fn_remove_membro(usuario, organizacao, membro)` | função (8.3) | Só administrador; soft delete; `membro_invalido`; o trigger guarda o último administrador. Trilha `membro_removido` |
+| `ev_fn_ocupadas(evento)` | função (8.4) | Vagas ocupadas: confirmadas + pendentes que seguram vaga (11.4) |
+| `ev_fn_resumo_eventos(organizacao)` | função (8.4) | Contagens por evento (confirmadas, espera, pendentes, check-ins, ocupadas) para `listar_eventos` |
+| `ev_fn_exige_organizador(usuario, organizacao)` | função (8.4) | Guarda das funções de evento: organizador ou administrador ativo, senão `papel_insuficiente` |
+| `ev_fn_salva_evento(usuario, organizacao, evento, dados, perguntas, origem)` | função (8.4) | Cria (rascunho) ou edita com as perguntas (11.25); `slug_evento_em_uso`, `perguntas_demais`, `evento_fechado`, `capacidade_abaixo` (DETAIL = ocupadas; 11.18 na edição). Trilha `evento_criado`/`evento_editado` |
+| `ev_fn_publica_evento` / `ev_fn_despublica_evento(usuario, organizacao, evento, origem)` | função (8.4) | Publica rascunho completo (`evento_incompleto`, DETAIL com o que falta) / volta a rascunho sem inscrições ativas (`evento_com_inscricoes`). Trilha `evento_publicado`/`evento_despublicado` |
 
 ### 7.6 Seed e migrations
 Sem seed de dados. Migrations em `supabase/migrations/AAAAMMDDHHMMSS_ev_<assunto>.sql`, só objetos `ev_`. Migration versionada não se edita. No remoto, só pelo `apply_migration`, depois do ok do Alexandre, e com `get_advisors` logo depois. `supabase/schema.sql` gerado do banco local.
@@ -589,7 +594,7 @@ Iguais ao Vaga Aberta (13.3 de lá): nomes em português; descrições em `src/l
 **Organizador (escopo `organizar`; papel mínimo entre parênteses)**
 | Ferramenta | Classe | Faz |
 |---|---|---|
-| `listar_eventos` (recepção) | C | da organização, com contagens |
+| `listar_eventos` (recepção) | C | da organização, com contagens (8.4) |
 | `resumo_do_evento` (recepção) | C | confirmados, espera, pendentes, check-ins, vagas |
 | `listar_inscricoes` (recepção) | C | filtros situação, check-in, texto; recepção sem e-mail e respostas |
 | `ver_inscricao` (organizador) | C | dados, respostas, trilha |
@@ -599,7 +604,7 @@ Iguais ao Vaga Aberta (13.3 de lá): nomes em português; descrições em `src/l
 | `registrar_checkin` (recepção) | O | por id, código do ingresso ou nome (se o nome casar com mais de um, devolve a lista e não registra) |
 | `desfazer_checkin` (recepção) | O | 11.26 |
 | `abrir_formulario_evento` → `salvar_evento` (organizador) | F | prévia: `registrar_evento` |
-| `abrir_formulario_publicar_evento` / `despublicar_evento` (organizador) | F | prévia: `registrar_publicacao` |
+| `abrir_formulario_publicar_evento` / `despublicar_evento` (organizador) | F | prévia: `registrar_publicar_evento` / `registrar_despublicar_evento` |
 | `abrir_formulario_adicionar_inscrito` (organizador) | F | prévia: `registrar_adicionar_inscrito` |
 | `abrir_formulario_mensagem` (organizador) | F | prévia: `registrar_mensagem` |
 | `abrir_formulario_organizacao` (administrador) | F | prévia: `registrar_organizacao` |

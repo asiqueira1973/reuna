@@ -45,8 +45,14 @@ export type DefinicaoFormulario<S extends z.ZodObject> = {
 function validar<S extends z.ZodObject>(schema: S, args: unknown): { ok: true; dados: z.infer<S> } | { ok: false; r: RespostaSalvar } {
   const p = schema.safeParse(args);
   if (p.success) return { ok: true, dados: p.data };
-  const campos = [...new Set(p.error.issues.map((i) => i.path.map(String).join(".")))];
-  return { ok: false, r: { ok: false, erros: campos.map((c) => ({ campo: c || null, mensagem: ERROS.campo_invalido })) } };
+  // Um erro por campo; a mensagem da issue, quando é um código de ERROS (refinamentos do schema), vira
+  // a frase da copy; senão, a genérica. Nunca o valor digitado (20.2).
+  const porCampo = new Map<string, string>();
+  for (const i of p.error.issues) {
+    const campo = i.path.map(String).join(".");
+    if (!porCampo.has(campo)) porCampo.set(campo, Object.hasOwn(ERROS, i.message) ? ERROS[i.message] : ERROS.campo_invalido);
+  }
+  return { ok: false, r: { ok: false, erros: [...porCampo].map(([c, m]) => ({ campo: c || null, mensagem: m })) } };
 }
 
 async function gravarComTratamento<S extends z.ZodObject>(def: DefinicaoFormulario<S>, dados: z.infer<S>, ctx: ToolContext, origem: Origem): Promise<RespostaSalvar> {

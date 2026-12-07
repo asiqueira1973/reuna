@@ -1,0 +1,25 @@
+/* Página pública do evento (/e/{slug}, 10.1 e 16): coluna de até 640 px, título grande, dados em
+   linhas com hairline, um botão de inscrição e o trecho "Como se inscrever". */
+.page { min-height: 100dvh; padding: 32px 16px 64px; background: var(--surface); }
+.card { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; padding: 32px 24px; border-radius: var(--radius-card); background: var(--bg); }
+.org { margin: 0; font-size: 15px; font-weight: 600; }
+.org a { color: var(--accent); text-decoration: none; }
+.title { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.facts { margin: 0; display: flex; flex-direction: column; border-top: 1px solid var(--hairline); }
+.fact { display: grid; grid-template-columns: 88px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
+.fact dt { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.fact dd { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.small { display: block; font-size: 14px; color: var(--text-secondary); }
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.primary { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 24px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 17px; font-weight: 600; text-decoration: none; }
+.vagas { font-size: 15px; font-weight: 600; }
+.notice { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--surface); font-size: 15px; }
+.cancelado { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+.section { display: flex; flex-direction: column; gap: 10px; }
+.h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.descricao { font-size: 16px; line-height: 1.55; overflow-wrap: anywhere; }
+.descricao p, .descricao ul { margin: 0 0 12px; }
+.descricao a { color: var(--accent); }
+.como { scroll-margin-top: 24px; padding: 16px; border-radius: 16px; background: var(--accent-soft); font-size: 15px; line-height: 1.5; }
+.como p { margin: 0 0 6px; }
+.muted { margin: 0; font-size: 14px; color: var(--text-secondary); }

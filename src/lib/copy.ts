@@ -83,7 +83,29 @@ export const ERROS: Record<string, string> = {
   convite_outro_email: "Este convite foi enviado para outro e-mail. Entre com a conta Google desse e-mail.",
   email_invalido: "Confira o e-mail.",
   organizacao_invalida: "Confira o nome (2 a 80 caracteres), o endereço (3 a 40 letras minúsculas, números e hífen) e o e-mail.",
+  // Eventos (8.4).
+  slug_evento_em_uso: "Já existe um evento com este endereço. Escolha outro.",
+  capacidade_abaixo: "A capacidade não pode ser menor que as vagas já ocupadas.",
+  perguntas_demais: "No máximo 5 perguntas.",
+  evento_fechado: "Evento cancelado ou encerrado não pode ser editado.",
+  evento_nao_rascunho: "Só um rascunho pode ser publicado.",
+  evento_nao_publicado: "Este evento não está publicado.",
+  evento_com_inscricoes: "O evento já tem inscrições ativas e não pode voltar a rascunho. Para desistir dele, cancele o evento.",
+  evento_incompleto: "Falta completar o evento antes de publicar.",
+  evento_invalido: "Escolha um evento da lista.",
+  data_invalida: "Use uma data válida (dia, mês e ano).",
+  hora_invalida: "Use a hora no formato HH:MM, por exemplo 19:00.",
+  fim_antes_do_inicio: "O fim precisa ser depois do início.",
+  duracao_maxima: "O evento pode durar no máximo 3 dias.",
+  link_invalido: "Use um link completo começando com https://.",
+  local_obrigatorio: "Informe o local, a cidade e a UF.",
+  periodo_invalido: "Preencha data e hora juntas; o fechamento precisa ser depois da abertura.",
+  opcoes_pergunta: "Escolha única precisa de 2 a 10 opções, uma por linha.",
+  slug_evento_invalido: "Use de 3 a 60 letras minúsculas, números e hífen.",
 };
+
+// Mensagem de "capacidade abaixo" com o número de ocupadas (15).
+export const capacidadeAbaixo = (n: number) => `Já há ${n} vagas ocupadas. A capacidade não pode ser menor que isso.`;
 
 // Mensagem de um código de erro, com o genérico como reserva.
 export function mensagemDeErro(codigo: string): string {
@@ -120,6 +142,46 @@ export const COPY_CONVITE = {
   aceitoTitulo: (org: string) => `Você agora faz parte de ${org}`,
   aceitoTexto: `Para organizar os eventos pelo seu assistente, conecte o ${NOME_PRODUTO} e marque "Organizar eventos", escolhendo esta organização. Se já estava conectado, conecte de novo para incluir a organização.`,
   verPagina: "Ver a página da organização",
+};
+
+// Fusos do formulário de evento (17: mostrado na página quando diferente de Brasília).
+export const FUSO_ROTULO: Record<string, string> = {
+  "America/Sao_Paulo": "Horário de Brasília",
+  "America/Manaus": "Horário de Manaus (Brasília − 1h)",
+  "America/Cuiaba": "Horário de Cuiabá (Brasília − 1h)",
+  "America/Rio_Branco": "Horário do Acre (Brasília − 2h)",
+  "America/Noronha": "Horário de Noronha (Brasília + 1h)",
+};
+
+// Página pública do evento (/e/{slug}, 10.1 e 16).
+export const COPY_EVENTO = {
+  porOrganizacao: (org: string) => `Organizado por ${org}`,
+  online: "Online",
+  linkConfirmados: "O link chega aos confirmados 1 h antes do início.",
+  vagas: (n: number) => (n === 1 ? "1 vaga restante" : `${n} vagas restantes`),
+  esgotadoComEspera: "Vagas esgotadas · lista de espera aberta",
+  esgotado: "Vagas esgotadas",
+  inscrever: "Inscrever-se",
+  entrarNaEspera: "Entrar na lista de espera",
+  comoSeInscrever: "Como se inscrever",
+  peloAssistente: (url: string) => `Peça ao seu assistente com o ${NOME_PRODUTO} conectado: "Me inscreva em ${url}".`,
+  paginaEmBreve: "A inscrição direto por esta página chega em breve.",
+  inscricoesFechadas: "Inscrições encerradas.",
+  inscricoesAbrem: (quando: string) => `As inscrições abrem em ${quando}.`,
+  cancelado: "Este evento foi cancelado.",
+  encerrado: "Este evento já aconteceu.",
+  fuso: (rotulo: string) => rotulo,
+  quando: "Quando",
+  onde: "Onde",
+  sobre: "Sobre o evento",
+};
+
+// Itens do checklist de publicação (11.2), na prévia e nos erros.
+export const CHECKLIST_PUBLICACAO: Record<string, string> = {
+  descricao: "Escrever a descrição.",
+  inicio_futuro: "Marcar uma data de início no futuro.",
+  local: "Informar local, cidade e UF.",
+  link_online: "Informar o link da transmissão.",
 };
 
 // Página pública da organização (/o/{slug}, 10.1).
@@ -190,10 +252,12 @@ export const COPY_MCP = {
   titulos: {
     quem_sou_eu: "Quem sou eu",
     listar_equipe: "Equipe da organização",
+    listar_eventos: "Eventos da organização",
   } as Record<string, string>,
   descricoes: {
     quem_sou_eu: `Diz quem conectou o ${NOME_PRODUTO}, o que esta conexão pode fazer (participar de eventos e, se tiver, organizar) e, para quem organiza, qual organização e com que papel. Use no começo da conversa. ${AVISO_TERCEIROS}`,
     listar_equipe: `Lista a equipe da organização desta conexão (nome, e-mail e papel de cada membro) e os convites pendentes. Para convidar, mudar papel ou remover, use o formulário da equipe. ${AVISO_TERCEIROS}`,
+    listar_eventos: `Lista os eventos da organização desta conexão (rascunhos, publicados, cancelados e encerrados), com data, situação, endereço da página e contagens de inscritos e vagas. Use para achar o slug antes de editar, publicar ou despublicar. ${AVISO_TERCEIROS}`,
   } as Record<string, string>,
   podeFazer: {
     participar: "Encontrar eventos, se inscrever, ver e cancelar as próprias inscrições.",
@@ -248,6 +312,69 @@ export const COPY_MCP = {
         reenviar: "Convite reenviado. O link anterior deixou de valer.",
         cancelar_convite: "Convite cancelado.",
       },
+    },
+    evento: {
+      titulo: "Evento",
+      descricao: `Abre o formulário para criar um evento ou editar um existente (passe o slug), já preenchido com o que a pessoa pediu: título, descrição, formato, local ou link, início e fim (data AAAA-MM-DD e hora HH:MM no fuso do evento), capacidade, lista de espera, período de inscrição, visibilidade e até 5 perguntas. O evento nasce em rascunho e não listado; publicar é outro formulário. ${AVISO_TERCEIROS}`,
+      evento: "Evento",
+      novo: "Novo evento",
+      titulo_campo: "Título",
+      slug: "Endereço da página",
+      slugDica: (site: string) => `${site}/e/endereco · letras minúsculas, números e hífen.`,
+      descricao_campo: "Descrição",
+      descricaoDica: "Aceita **negrito**, *itálico*, listas com - e links https.",
+      formato: "Formato",
+      formatos: { presencial: "Presencial", online: "Online" } as Record<string, string>,
+      local_nome: "Local",
+      endereco: "Endereço",
+      cidade: "Cidade",
+      uf: "UF",
+      link_online: "Link da transmissão",
+      linkDica: "Só os confirmados veem, a partir de 1 h antes.",
+      inicio_data: "Data de início",
+      inicio_hora: "Hora de início",
+      fim_data: "Data de término",
+      fim_hora: "Hora de término",
+      hora: "HH:MM",
+      fuso: "Fuso",
+      capacidade: "Vagas",
+      lista_espera_ativa: "Abrir lista de espera quando lotar",
+      abre_data: "Inscrições abrem (data)",
+      abre_hora: "Inscrições abrem (hora)",
+      abreDica: "Vazio: abrem ao publicar.",
+      fecha_data: "Inscrições fecham (data)",
+      fecha_hora: "Inscrições fecham (hora)",
+      fechaDica: "Vazio: fecham no início do evento.",
+      visibilidade: "Visibilidade",
+      visibilidades: { nao_listado: "Só quem tem o link", publico: "Público (busca, página da organização)" } as Record<string, string>,
+      perguntas: "Perguntas da inscrição",
+      pergunta: "Pergunta",
+      adicionarPergunta: "Adicionar pergunta",
+      texto: "Texto",
+      tipo: "Tipo",
+      tipos: { texto_curto: "Texto curto", escolha_unica: "Escolha única", sim_nao: "Sim ou não" } as Record<string, string>,
+      opcoes: "Opções (uma por linha)",
+      obrigatoria: "Obrigatória",
+      avisoRespostas: "Pergunta que já tem respostas: mudar o tipo ou as opções cria uma pergunta nova.",
+      botao: "Salvar",
+      resumo: (titulo: string, novo: boolean) => (novo ? `Rascunho de ${titulo} criado. Para abrir inscrições, publique.` : `${titulo} atualizado.`),
+    },
+    publicar_evento: {
+      titulo: "Publicar evento",
+      descricao: `Abre o formulário para publicar um rascunho (passe o slug), com o checklist do que falta (descrição, data futura, local ou link). Publicado, a página /e/{slug} abre e as inscrições começam conforme o período. ${AVISO_TERCEIROS}`,
+      evento: "Rascunho",
+      pronto: "Pronto para publicar.",
+      falta: "Falta antes de publicar:",
+      botao: "Publicar",
+      resumo: (url: string) => `Evento publicado: ${url}`,
+    },
+    despublicar_evento: {
+      titulo: "Despublicar evento",
+      descricao: `Abre o formulário para voltar um evento publicado a rascunho (passe o slug). Só funciona sem inscrições ativas; com inscrições, o caminho é cancelar o evento. ${AVISO_TERCEIROS}`,
+      evento: "Evento publicado",
+      aviso: "A página sai do ar e as inscrições fecham.",
+      botao: "Despublicar",
+      resumo: "Evento voltou a rascunho; a página saiu do ar.",
     },
     organizacao: {
       titulo: "Dados da organização",
