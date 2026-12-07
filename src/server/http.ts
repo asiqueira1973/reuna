@@ -27,6 +27,12 @@ const STATUS: Record<string, number> = {
   escopo_insuficiente: 403,
   papel_insuficiente: 403,
   limite_excedido: 429,
+  ja_membro: 409,
+  limite_convites: 409,
+  membro_invalido: 404,
+  convite_invalido: 410,
+  convite_vencido: 410,
+  convite_outro_email: 403,
 };
 
 // Erro de campos do formulário (13.2): cada campo com o código da copy.

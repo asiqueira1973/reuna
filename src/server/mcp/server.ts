@@ -6,21 +6,23 @@ import { McpServer } from "@modelcontextprotocol/server";
 import type { z } from "zod";
 import { NOME_PRODUTO } from "@/lib/copy";
 import { formularioConexoes } from "./forms/conexoes";
+import { formularioEquipe } from "./forms/equipe";
 import { formularioOrganizacao } from "./forms/organizacao";
 import { formularioDisponivel, registrarFormulario, type DefinicaoFormulario } from "./forms/registrar";
 import { exigirAnotacoes, type ToolContext } from "./kit";
-import { registrarQuemSouEu } from "./read";
+import { registrarListarEquipe, registrarQuemSouEu } from "./read";
 import { registrarRecursoDoFormulario } from "./ui";
 
 export const SERVER_INFO = { name: NOME_PRODUTO.toLowerCase().replace(/\s+/g, "-"), version: "0.2.0" } as const;
 
 // Formulários do produto, na ordem em que aparecem no tools/list.
-export const FORMULARIOS = [formularioConexoes, formularioOrganizacao] as unknown as DefinicaoFormulario<z.ZodObject>[];
+export const FORMULARIOS = [formularioConexoes, formularioOrganizacao, formularioEquipe] as unknown as DefinicaoFormulario<z.ZodObject>[];
 
 export function buildMcpServer(ctx: ToolContext): McpServer {
   const server = new McpServer(SERVER_INFO);
   exigirAnotacoes(server);
   registrarQuemSouEu(server, ctx);
+  registrarListarEquipe(server, ctx);
   const formularios = FORMULARIOS.filter((f) => formularioDisponivel(ctx, f));
   if (ctx.ui !== "nao" && formularios.length) registrarRecursoDoFormulario(server);
   for (const f of formularios) registrarFormulario(server, ctx, f);

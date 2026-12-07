@@ -106,6 +106,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ev_notificacoes": {
+                  Row: {
+                    "anexo_ics": string | null,"assunto": string,"chave_idempotencia": string,"corpo_html": string | null,"corpo_texto": string | null,"criado_em": string,"email": string,"enviada_em": string | null,"erro": string | null,"id": string,"inscricao_id": string | null,"organizacao_id": string | null,"remetente_nome": string | null,"reply_to": string | null,"situacao": Database["public"]['Enums']["ev_situacao_notificacao"],"tentativas": number,"tipo": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "anexo_ics"?: string | null,"assunto": string,"chave_idempotencia": string,"corpo_html"?: string | null,"corpo_texto"?: string | null,"criado_em"?: string,"email": string,"enviada_em"?: string | null,"erro"?: string | null,"id"?: string,"inscricao_id"?: string | null,"organizacao_id"?: string | null,"remetente_nome"?: string | null,"reply_to"?: string | null,"situacao"?: Database["public"]['Enums']["ev_situacao_notificacao"],"tentativas"?: number,"tipo": string
+                  }
+                  Update: {
+                    "anexo_ics"?: string | null,"assunto"?: string,"chave_idempotencia"?: string,"corpo_html"?: string | null,"corpo_texto"?: string | null,"criado_em"?: string,"email"?: string,"enviada_em"?: string | null,"erro"?: string | null,"id"?: string,"inscricao_id"?: string | null,"organizacao_id"?: string | null,"remetente_nome"?: string | null,"reply_to"?: string | null,"situacao"?: Database["public"]['Enums']["ev_situacao_notificacao"],"tentativas"?: number,"tipo"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ev_notificacoes_organizacao_id_fkey"
+      columns: ["organizacao_id"]
+isOneToOne: false
+      referencedRelation: "ev_organizacoes"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ev_oauth_clientes": {
                   Row: {
                     "buscado_em": string | null,"cache_ate": string | null,"client_id": string,"criado_em": string,"id": string,"nome": string,"redirect_uris": (string)[],"tipo": Database["public"]['Enums']["ev_tipo_cliente"]
@@ -212,8 +232,17 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "ev_fn_conta_limite":
+            "ev_fn_aceita_convite":
+{ Args: { "p_token_hash": string,"p_usuario": string }; Returns: string
+                           },
+"ev_fn_cancela_convite":
+{ Args: { "p_convite": string,"p_organizacao": string,"p_usuario": string }; Returns: undefined
+                           },
+"ev_fn_conta_limite":
 { Args: { "p_acao": string,"p_chave": string,"p_janela_s": number,"p_max": number }; Returns: boolean
+                           },
+"ev_fn_convida_membro":
+{ Args: { "p_email": string,"p_max_pendentes": number,"p_organizacao": string,"p_papel": Database["public"]['Enums']["ev_papel"],"p_token_hash": string,"p_usuario": string,"p_validade_s": number }; Returns: string
                            },
 "ev_fn_cria_codigo_oauth":
 { Args: { "p_cliente": string,"p_code_challenge": string,"p_codigo_hash": string,"p_escopos": (string)[],"p_organizacao": string,"p_redirect_uri": string,"p_usuario": string,"p_validade_s": number }; Returns: undefined
@@ -227,11 +256,20 @@ isOneToOne: false
 "ev_fn_entra_usuario":
 { Args: { "p_email": string,"p_google_sub": string,"p_nome": string }; Returns: Json
                            },
+"ev_fn_exige_administrador":
+{ Args: { "p_organizacao": string,"p_usuario": string }; Returns: undefined
+                           },
+"ev_fn_muda_papel":
+{ Args: { "p_membro": string,"p_organizacao": string,"p_papel": Database["public"]['Enums']["ev_papel"],"p_usuario": string }; Returns: undefined
+                           },
 "ev_fn_registra_trilha":
 { Args: { "p_ator_tipo": string,"p_ator_usuario": string,"p_dados"?: Json,"p_evento": string,"p_inscricao": string,"p_organizacao": string,"p_origem": string,"p_tipo": string }; Returns: number
                            },
 "ev_fn_registra_ui_cliente":
 { Args: { "p_credencial": string,"p_ui": string }; Returns: undefined
+                           },
+"ev_fn_remove_membro":
+{ Args: { "p_membro": string,"p_organizacao": string,"p_usuario": string }; Returns: undefined
                            },
 "ev_fn_revoga_credencial":
 { Args: { "p_credencial": string,"p_usuario": string }; Returns: undefined
@@ -241,7 +279,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "ev_papel": "administrador"|"organizador"|"recepcao","ev_tipo_cliente": "dcr"|"cimd"
+            "ev_papel": "administrador"|"organizador"|"recepcao","ev_situacao_notificacao": "pendente"|"enviada"|"falhou","ev_tipo_cliente": "dcr"|"cimd"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -357,7 +395,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "ev_papel": ["administrador", "organizador", "recepcao"],"ev_tipo_cliente": ["dcr", "cimd"]
+            "ev_papel": ["administrador", "organizador", "recepcao"],"ev_situacao_notificacao": ["pendente", "enviada", "falhou"],"ev_tipo_cliente": ["dcr", "cimd"]
           }
         }
 } as const

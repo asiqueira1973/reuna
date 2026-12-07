@@ -47,3 +47,18 @@ export async function listOrganizationsForUser(usuarioId: string): Promise<Organ
     .map((m) => ({ id: m.ev_organizacoes.id, slug: m.ev_organizacoes.slug, nome: m.ev_organizacoes.nome, papel: m.papel }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
+
+export type OrganizacaoPublica = { slug: string; nome: string; descricao: string | null; email_contato: string };
+
+// Dados públicos de uma organização ativa (/o/{slug}, 10.1). Recebe: o slug. Devolve: os dados ou null.
+export async function getPublicOrganization(slug: string): Promise<OrganizacaoPublica | null> {
+  if (!ORGANIZACAO_SLUG.test(slug)) return null;
+  const { data, error } = await db()
+    .from("ev_organizacoes")
+    .select("slug, nome, descricao, email_contato")
+    .eq("slug", slug)
+    .is("excluida_em", null)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}

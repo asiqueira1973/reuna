@@ -1,4 +1,4 @@
-/* Consentimento do conector (seção 16): cartão central de até 440 px, como no Vaga Aberta. */
+/* Cartão central de até 440 px (seção 16), como no Vaga Aberta: consentimento, convite e página da organização. */
 .page { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: var(--surface); }
 .card { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; padding: 32px 24px; border-radius: var(--radius-card); background: var(--bg); }
 .stack { display: flex; flex-direction: column; gap: 14px; }
@@ -7,7 +7,7 @@
 .muted { margin: 0; font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .error { margin: 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); font-size: 15px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 4px; }
-.primary, .secondary { min-height: var(--tap); padding: 0 22px; border-radius: 999px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.primary, .secondary { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; min-height: var(--tap); padding: 0 22px; border-radius: 999px; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
 .primary { border: 0; background: var(--accent); color: #fff; }
 .secondary { border: 1px solid var(--hairline); background: var(--bg); color: var(--text); }
 .fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 2px; }
