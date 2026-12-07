@@ -353,6 +353,16 @@ isOneToOne: false
               "inscricao_id": string,"token": string
             }[]
                            },
+"ev_fn_cancelar_por_ingresso":
+{ Args: { "p_token_hash": string }; Returns: {
+              "inscricao_id": string,"token": string
+            }[]
+                           },
+"ev_fn_confirmar_email":
+{ Args: { "p_token_hash": string }; Returns: {
+              "evento_id": string,"inscricao_id": string,"posicao": number,"resultado": string,"token": string
+            }[]
+                           },
 "ev_fn_conta_limite":
 { Args: { "p_acao": string,"p_chave": string,"p_janela_s": number,"p_max": number }; Returns: boolean
                            },
@@ -392,6 +402,11 @@ isOneToOne: false
                            },
 "ev_fn_muda_papel":
 { Args: { "p_membro": string,"p_organizacao": string,"p_papel": Database["public"]['Enums']["ev_papel"],"p_usuario": string }; Returns: undefined
+                           },
+"ev_fn_novo_ingresso":
+{ Args: { "p_inscricao": string }; Returns: {
+              "tipo": string,"token": string
+            }[]
                            },
 "ev_fn_novo_token":
 { Args: Record<PropertyKey, never>; Returns: Record<string, unknown>

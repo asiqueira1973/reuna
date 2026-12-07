@@ -17,6 +17,8 @@ export type NovaNotificacao = {
   assunto: string;
   html: string;
   texto: string;
+  // Anexo .ics (14.3). Leva o link do ingresso: sai do banco junto com o corpo.
+  ics?: string;
   // Sem organização: alerta da instância ao ADMIN_EMAIL.
   organizacaoId?: string;
   inscricaoId?: string;
@@ -30,16 +32,16 @@ export async function deliver(id: string): Promise<void> {
   const { data: n, error } = await db().from("ev_notificacoes").select("*").eq("id", id).maybeSingle();
   if (error || !n || n.situacao === "enviada" || n.tentativas >= NOTIFICACAO_TENTATIVAS || !n.corpo_html) return;
   try {
-    await mailer().send({ to: n.email, fromName: n.remetente_nome ?? undefined, replyTo: n.reply_to ?? undefined, subject: n.assunto, html: n.corpo_html, text: n.corpo_texto ?? "" });
+    await mailer().send({ to: n.email, fromName: n.remetente_nome ?? undefined, replyTo: n.reply_to ?? undefined, subject: n.assunto, html: n.corpo_html, text: n.corpo_texto ?? "", ics: n.anexo_ics ?? undefined });
     await db()
       .from("ev_notificacoes")
-      .update({ situacao: "enviada", enviada_em: new Date().toISOString(), tentativas: n.tentativas + 1, erro: null, corpo_html: null, corpo_texto: null })
+      .update({ situacao: "enviada", enviada_em: new Date().toISOString(), tentativas: n.tentativas + 1, erro: null, corpo_html: null, corpo_texto: null, anexo_ics: null })
       .eq("id", id);
   } catch (e) {
     const desiste = n.tentativas + 1 >= NOTIFICACAO_TENTATIVAS;
     await db()
       .from("ev_notificacoes")
-      .update({ situacao: "falhou", erro: errorCode(e), tentativas: n.tentativas + 1, ...(desiste ? { corpo_html: null, corpo_texto: null } : {}) })
+      .update({ situacao: "falhou", erro: errorCode(e), tentativas: n.tentativas + 1, ...(desiste ? { corpo_html: null, corpo_texto: null, anexo_ics: null } : {}) })
       .eq("id", id);
   }
 }
@@ -66,6 +68,7 @@ export async function enqueue(n: NovaNotificacao): Promise<string | null> {
         assunto: n.assunto,
         corpo_html: n.html,
         corpo_texto: n.texto,
+        anexo_ics: n.ics ?? null,
         organizacao_id: n.organizacaoId ?? null,
         inscricao_id: n.inscricaoId ?? null,
         reply_to: n.replyTo ?? null,

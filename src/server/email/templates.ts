@@ -58,19 +58,36 @@ function emailDeInscricao(
 // Inscrição confirmada (15, 11.10). Recebe: o evento e o link /i/{token} do ingresso.
 export function inscricaoConfirmada(e: EventoDoEmail, urlIngresso: string) {
   const c = COPY_EMAIL.confirmacao;
-  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.titulo)], { texto: COPY_EMAIL.botaoIngresso, url: urlIngresso }, [c.ingresso]);
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.titulo)], { texto: COPY_EMAIL.botaoIngresso, url: urlIngresso }, [c.ingresso, COPY_EMAIL.agendaAnexa]);
 }
 
-// Lista de espera (15). Recebe: o evento, a posição e o link da página do evento.
-export function inscricaoEspera(e: EventoDoEmail, posicao: number, urlEvento: string) {
+// Lista de espera (15). Recebe: o evento, a posição e o link: o do ingresso (/i, quem veio pela
+// página, para ver a posição e cancelar) ou o da página do evento.
+export function inscricaoEspera(e: EventoDoEmail, posicao: number, url: { ingresso: string } | { evento: string }) {
   const c = COPY_EMAIL.espera;
-  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(posicao)], { texto: COPY_EMAIL.botaoEvento, url: urlEvento }, []);
+  if ("ingresso" in url) return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(posicao)], { texto: COPY_EMAIL.botaoInscricao, url: url.ingresso }, [COPY_EMAIL.esperaComLink]);
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(posicao)], { texto: COPY_EMAIL.botaoEvento, url: url.evento }, []);
+}
+
+// Falta um passo (6.2, 15): o link /confirmar/{token} vale 30 min. Recebe: o evento, o link e se a
+// pessoa vai para a espera ao confirmar (sem vaga quando se inscreveu).
+export function inscricaoPendente(e: EventoDoEmail, urlConfirmar: string, espera: boolean) {
+  const c = COPY_EMAIL.pendente;
+  return emailDeInscricao(e, c.assunto(e.titulo), [espera ? c.corpoEspera(e.titulo) : c.corpo(e.titulo)], { texto: c.botao, url: urlConfirmar }, [c.depois]);
+}
+
+// "Perdi meu ingresso" (6.2): o link novo; o antigo deixou de valer. Recebe: o evento, o link do
+// ingresso e se a pessoa está na espera (com a posição).
+export function linksReenviados(e: EventoDoEmail, urlIngresso: string, posicaoEspera: number | null) {
+  const c = COPY_EMAIL.reenvio;
+  const depois = posicaoEspera ? [COPY_EMAIL.espera.corpo(posicaoEspera), COPY_EMAIL.esperaComLink] : [COPY_EMAIL.confirmacao.ingresso, COPY_EMAIL.agendaAnexa];
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.titulo), c.antigo], { texto: posicaoEspera ? COPY_EMAIL.botaoInscricao : COPY_EMAIL.botaoIngresso, url: urlIngresso }, depois);
 }
 
 // Promovido da espera (11.5). Recebe: o evento e o link do ingresso novo.
 export function inscricaoPromovida(e: EventoDoEmail, urlIngresso: string) {
   const c = COPY_EMAIL.promocao;
-  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.titulo)], { texto: COPY_EMAIL.botaoIngresso, url: urlIngresso }, [COPY_EMAIL.confirmacao.ingresso]);
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.titulo)], { texto: COPY_EMAIL.botaoIngresso, url: urlIngresso }, [COPY_EMAIL.confirmacao.ingresso, COPY_EMAIL.agendaAnexa]);
 }
 
 // Cancelada pela pessoa (15). Recebe: o evento e o link da página do evento.

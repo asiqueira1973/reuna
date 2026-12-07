@@ -54,6 +54,7 @@ export function isLoginErrorCode(v: unknown): v is LoginErrorCode {
 // Mensagens dos códigos de erro das rotas e do banco (seção 13.1: {codigo, mensagem}).
 export const ERROS: Record<string, string> = {
   generico: "Algo deu errado. Tente de novo em instantes.",
+  campos_invalidos: "Confira os campos marcados.",
   nao_autenticado: "Entre com Google para continuar.",
   origem_invalida: "Pedido recusado: ele não veio deste site.",
   sem_permissao: "Você não tem permissão para isso.",
@@ -116,6 +117,11 @@ export const ERROS: Record<string, string> = {
   nome_invalido: "Use seu nome com 2 a 120 caracteres.",
   situacao_protegida: "Algo deu errado. Tente de novo em instantes.",
   informe_evento: "Diga de qual evento: passe o endereço (slug) ou o link da página do evento.",
+  // Inscrição pela página e ingresso (8.6).
+  turnstile_invalido: "Não conseguimos confirmar que você não é um robô. Recarregue a página e tente de novo.",
+  confirmacao_invalida: "Este link já foi usado ou não existe. Se você já confirmou, o ingresso está no seu e-mail.",
+  confirmacao_expirada: "Este link venceu: ele vale 30 minutos. Faça a inscrição de novo na página do evento.",
+  ingresso_invalido: "Este link de ingresso não vale mais. Se você pediu um novo, use o do e-mail mais recente.",
 };
 
 // Mensagem de "capacidade abaixo" com o número de ocupadas (15).
@@ -168,8 +174,90 @@ export const COPY_EMAIL = {
     corpo: (evento: string) => `${evento} mudou. Confira como ficou:`,
     depois: "Sua inscrição continua valendo. Se não puder mais ir, cancele para liberar a vaga.",
   },
+  pendente: {
+    assunto: (evento: string) => `Confirme sua inscrição: ${evento}`,
+    corpo: (evento: string) => `Falta um passo para garantir sua vaga em ${evento}: confirme seu e-mail em até 30 minutos.`,
+    corpoEspera: (evento: string) => `${evento} está lotado. Confirme seu e-mail em até 30 minutos para entrar na lista de espera.`,
+    botao: "Confirmar inscrição",
+    depois: "Se não foi você que se inscreveu, ignore este e-mail: sem a confirmação, nada acontece.",
+  },
+  esperaComLink: "Neste link você vê sua posição e pode cancelar. Ele é pessoal; não compartilhe.",
+  botaoInscricao: "Ver minha inscrição",
+  reenvio: {
+    assunto: (evento: string) => `Seus links: ${evento}`,
+    corpo: (evento: string) => `Você pediu de novo os links da sua inscrição em ${evento}.`,
+    antigo: "O link anterior deixou de valer; use só este.",
+  },
+  agendaAnexa: "O convite para a sua agenda vai anexo (arquivo .ics).",
   quando: (texto: string) => `Quando: ${texto}`,
   onde: (texto: string) => `Onde: ${texto}`,
+};
+
+// Formulário de inscrição da página /e/{slug} e "Perdi meu ingresso" (6.2, 10.1, 15).
+export const COPY_PAGINA_INSCRICAO = {
+  titulo: "Inscrever-se",
+  tituloEspera: "Entrar na lista de espera",
+  nome: "Seu nome",
+  email: "Seu e-mail",
+  emailDica: "O ingresso chega neste e-mail.",
+  escolha: "Escolha uma opção",
+  sim: "Sim",
+  nao: "Não",
+  opcional: "opcional",
+  consentimento: (org: string) => `Concordo em compartilhar meu nome, e-mail e respostas com ${org}.`,
+  aviso: (org: string) => `Ao confirmar, ${org} recebe seu nome, e-mail e as respostas acima.`,
+  privacidade: "Os organizadores veem só o seu nome, e-mail e respostas dos eventos em que você se inscrever.",
+  linkPrivacidade: "Privacidade",
+  botao: "Inscrever-me",
+  botaoEspera: "Entrar na lista de espera",
+  enviando: "Enviando…",
+  pendente: (email: string) => `Falta um passo: abra o link que mandamos para ${email} em até 30 minutos para garantir a vaga.`,
+  pendenteEspera: (email: string) => `Falta um passo: abra o link que mandamos para ${email} em até 30 minutos para entrar na lista de espera.`,
+  naoChegou: "Não chegou? Veja a caixa de spam ou use \"Perdi meu ingresso\" abaixo.",
+  ouAssistente: "Ou peça ao seu assistente:",
+  perdi: {
+    titulo: "Perdi meu ingresso",
+    texto: "Informe o e-mail da inscrição. Se houver inscrição neste evento, mandamos os links de novo.",
+    botao: "Reenviar meus links",
+    enviado: "Se houver inscrição com esse e-mail neste evento, os links chegam em instantes.",
+  },
+  erroGenerico: "Algo deu errado. Tente de novo em instantes.",
+};
+
+// Página /confirmar/{token} (6.2): o botão confirma o e-mail (o GET só mostra).
+export const COPY_CONFIRMAR = {
+  titulo: "Confirme sua inscrição",
+  texto: (evento: string) => `Toque no botão para confirmar seu e-mail e concluir a inscrição em ${evento}.`,
+  botao: "Confirmar inscrição",
+  indisponivel: "Link indisponível",
+  verEvento: "Ver o evento",
+};
+
+// Página do ingresso /i/{token} (6.2, 10.1, 11.11, 11.13).
+export const COPY_INGRESSO = {
+  titulo: "Seu ingresso",
+  situacao: {
+    confirmada: "Inscrição confirmada",
+    lista_espera: (n: number | null) => (n ? `Lista de espera · ${n}ª posição` : "Lista de espera"),
+    cancelada: "Inscrição cancelada",
+    expirada: "Inscrição expirada",
+    pendente_email: "Falta confirmar o e-mail",
+  },
+  qr: "Mostre este código na entrada.",
+  qrAlt: "QR code do ingresso",
+  esperaTexto: "Se abrir vaga, você entra sozinho e recebe um e-mail com o ingresso novo.",
+  nome: "Nome",
+  link: "Link da transmissão",
+  linkEmBreve: "O link aparece aqui 1 h antes do início.",
+  agenda: "Adicionar à agenda",
+  cancelar: "Cancelar inscrição",
+  cancelarPergunta: "Cancelar sua inscrição? A vaga vai para a próxima pessoa da lista de espera.",
+  cancelarSim: "Sim, cancelar",
+  voltar: "Voltar",
+  canceladaAgora: "Sua inscrição foi cancelada. Mandamos a confirmação por e-mail.",
+  pessoal: "Este link é pessoal; não compartilhe.",
+  verEvento: "Ver a página do evento",
+  indisponivel: "Ingresso indisponível",
 };
 
 // Página do convite (/convite/{token}, 10.1) e a de convite aceito.
@@ -207,7 +295,6 @@ export const COPY_EVENTO = {
   entrarNaEspera: "Entrar na lista de espera",
   comoSeInscrever: "Como se inscrever",
   peloAssistente: (url: string) => `Peça ao seu assistente com o ${NOME_PRODUTO} conectado: "Me inscreva em ${url}".`,
-  paginaEmBreve: "A inscrição direto por esta página chega em breve.",
   inscricoesFechadas: "Inscrições encerradas.",
   inscricoesAbrem: (quando: string) => `As inscrições abrem em ${quando}.`,
   cancelado: "Este evento foi cancelado.",

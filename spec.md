@@ -332,7 +332,9 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_novo_token()` | função (8.5) | Token do ingresso (11.10) e o SHA-256; o servidor manda o token só no e-mail |
 | `ev_fn_promove_espera(evento, trilha_origem)` | função (8.5) | Com o evento travado, promove a menor posição enquanto houver vaga; devolve os promovidos com o token |
 | `ev_fn_vincula_inscricoes(usuario)` | função (8.5) | Liga as inscrições sem dono com o mesmo e-mail (11.9); no login e em `minhas_inscricoes` |
-| `ev_fn_confirmar_email(token_hash)` | função | Pendente válida com `segura_vaga` vira `confirmada`; sem `segura_vaga`, trava o evento e vira `confirmada` se abriu vaga ou `lista_espera` com a próxima posição; vencida devolve `expirado` |
+| `ev_fn_confirmar_email(token_hash)` | função (8.6) | Pendente válida com `segura_vaga` vira `confirmada`; sem `segura_vaga`, trava o evento e vira `confirmada` se abriu vaga (e ninguém espera) ou `lista_espera` com a próxima posição; vencida devolve `expirado`; espera desligada no meio do caminho, `esgotado` (vira `expirada`). Toda confirmação ganha token de ingresso, também a espera (para o `/i`). Devolve o resultado em vez de erro |
+| `ev_fn_novo_ingresso(inscricao)` | função (8.6) | "Perdi meu ingresso": confirmada ou espera ganha token novo (`ingresso_versao + 1`, o antigo deixa de valer); pendente no prazo ganha link de confirmação novo |
+| `ev_fn_cancelar_por_ingresso(token_hash)` | função (8.6) | Cancelar pelo link `/i`: mesma regra 11.8 do participante; promove na mesma transação |
 | `ev_fn_cancelar_inscricao(inscricao, por, usuario, trilha_origem)` | função (8.5) | Trava o evento, confere o dono (participante) ou o papel (organização) e a 11.8, cancela e **na mesma transação** promove o primeiro da espera (11.5); devolve os promovidos com o token para o servidor mandar os e-mails |
 | `ev_fn_preenche_vagas(usuario, organizacao, evento, trilha_origem)` | função (8.5) | Depois de `ev_fn_salva_evento` (que recusa capacidade abaixo das ocupadas, 11.4) aumentar a capacidade de um publicado, promove da espera até encher (11.18) |
 | `ev_fn_checkin(evento_id, token_hash \| inscricao_id, membro)` | função | `update … set checkin_em = now() where checkin_em is null and situacao = 'confirmada' returning`; se não atualizou, devolve o motivo (`ja_entrou` com hora e quem fez, `nao_confirmada`, `outro_evento`, `nao_encontrado`) |
@@ -520,7 +522,7 @@ Cada página existe porque **não cabe no chat**. Sem motivo, não existe.
 | 11.1 | Evento é gratuito; nenhum campo de preço existe | modelo |
 | 11.2 | Publicar exige título, descrição, data futura, capacidade e local (presencial) ou link (online) | servidor (zod) + função |
 | 11.3 | Inscrição aberta = evento `publicado`, agora entre `inscricoes_abrem_em` (ou publicação) e `inscricoes_fecham_em` (ou `inicio_em`) | `ev_fn_inscrever` |
-| 11.4 | **Ocupadas = `confirmada` + `pendente_email` com `segura_vaga`.** Nova inscrição só confirma se ocupadas < capacidade, contado com a linha do evento travada (`for update`). Sem vaga: espera com posição = maior posição + 1; espera desligada: `esgotado` | banco |
+| 11.4 | **Ocupadas = `confirmada` + `pendente_email` com `segura_vaga` ainda no prazo.** Nova inscrição só confirma se ocupadas < capacidade, contado com a linha do evento travada (`for update`). Sem vaga: espera com posição = maior posição + 1; espera desligada: `esgotado` | banco |
 | 11.5 | Vaga liberada (cancelamento, expiração, aumento de capacidade) promove a menor `posicao_espera`, na mesma transação, para `confirmada`, com e-mail e novo ingresso. Promoção automática, sem pedir confirmação (assunção 24.6) | banco |
 | 11.6 | `pendente_email` vale 30 min (com `segura_vaga`, a vaga fica reservada nesse tempo); depois vira `expirada` | banco + faxina |
 | 11.7 | Uma inscrição ativa por e-mail por evento. Repetir devolve a existente (idempotente) | índice único + função |
@@ -573,7 +575,7 @@ confirmada | lista_espera | pendente_email ─cancelar─▶ cancelada
 ## 13. Contratos de API e ferramentas MCP
 
 ### 13.1 Rotas internas
-`/api/auth/google/callback`, `/oauth/{autorizar,token,registrar}`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/mcp`, `POST /api/publico/eventos/{slug}/inscricoes` (Turnstile), `POST /api/publico/eventos/{slug}/reenviar`, `GET /confirmar/{token}`, `POST /api/ingresso/{token}/cancelar`, `GET /api/ingresso/{token}/ics`, `GET /api/ingresso/{token}/qr.svg`, `POST /api/checkin` (sessão + membro), `GET /api/cron/diario` (Bearer `CRON_SECRET`). Erros: `{ "codigo": "...", "mensagem": "..." }`.
+`/api/auth/google/callback`, `/oauth/{autorizar,token,registrar}`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/mcp`, `POST /api/publico/eventos/{slug}/inscricoes` (Turnstile), `POST /api/publico/eventos/{slug}/reenviar`, `GET /confirmar/{token}` (só mostra) e `POST /confirmar/{token}/enviar` (confirma; 8.6), `POST /api/ingresso/{token}/cancelar`, `GET /api/ingresso/{token}/ics`, `GET /api/ingresso/{token}/qr.svg`, `POST /api/checkin` (sessão + membro), `GET /api/cron/diario` (Bearer `CRON_SECRET`). Erros: `{ "codigo": "...", "mensagem": "..." }`.
 
 ### 13.2 Convenções das ferramentas
 Iguais ao Vaga Aberta (13.3 de lá): nomes em português; descrições em `src/lib/copy.ts`; `readOnlyHint` nas consultas; zod com `.describe()`; visibilidade `["model"]` para C, O, `abrir_formulario_*` e prévia; `["app"]` para `salvar_*` e opções. Texto de terceiros vem em `conteudo_de_terceiros` (20.3). Saída de `salvar_*`: `{ ok, ids, resumo }` ou `{ ok:false, erros }`.
