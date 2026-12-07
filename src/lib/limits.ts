@@ -16,3 +16,38 @@ export const ORGANIZACOES_POR_USUARIO = 3;
 export const ORGANIZACAO_NOME_MIN = 2;
 export const ORGANIZACAO_NOME_MAX = 80;
 export const ORGANIZACAO_SLUG = /^[a-z0-9-]{3,40}$/;
+
+// Conector (seção 5.1 e 6.3): os dois escopos. "participar" vem sempre; "organizar" é opcional e
+// amarra o token a uma organização.
+export const ESCOPOS = ["participar", "organizar"] as const;
+export type Escopo = (typeof ESCOPOS)[number];
+// Papéis da organização (7.2), do maior para o menor.
+export const PAPEIS = ["administrador", "organizador", "recepcao"] as const;
+export type Papel = (typeof PAPEIS)[number];
+
+// OAuth 2.1 do MCP (seção 6.4).
+export const OAUTH_CODIGO_SEGUNDOS = 600; // código de autorização: 10 min
+export const OAUTH_CLIENTE_NOME_MAX = 80; // client_name, texto de terceiros
+export const OAUTH_REDIRECT_URIS_MAX = 10;
+export const OAUTH_REDIRECT_URI_MAX = 2000;
+export const OAUTH_DCR_POR_IP_HORA = 20; // registros dinâmicos por IP por hora
+export const PKCE_VERIFIER_MIN = 43;
+export const PKCE_VERIFIER_MAX = 128;
+// CIMD (6.4): documento buscado só por https na porta 443, sem redirecionamento.
+export const CIMD_TIMEOUT_MS = 3000;
+export const CIMD_MAX_BYTES = 16 * 1024;
+export const CIMD_CACHE_MAX_S = 24 * 3600;
+// Buscas de documento CIMD (cache vencido ou cliente novo) por IP por hora: a busca sai para a
+// internet e pode acontecer antes do login (6.4).
+export const CIMD_BUSCAS_POR_IP_HORA = 20;
+export const CIMD_URL_MAX = 500;
+
+// Credencial do conector (6.3): evm_ + 32 bytes; último uso gravado no máximo 1×/min.
+export const CREDENCIAL_PREFIXO = "evm_";
+export const ULTIMO_USO_INTERVALO_S = 60;
+
+// Prévia com token do cliente sem formulário (13.4): 10 min.
+export const PREVIA_SEGUNDOS = 600;
+
+// Organização (formulário organizacao): descrição de até 1.000 caracteres.
+export const ORGANIZACAO_DESCRICAO_MAX = 1000;

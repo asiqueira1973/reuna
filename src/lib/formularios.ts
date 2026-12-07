@@ -60,6 +60,9 @@ export type Formulario = {
   titulo: string;
   campos: Campo[];
   valores: Valores;
+  // Valores iniciais escritos por terceiros (nome e descrição de organização, título de evento…;
+  // seção 20.3): o modelo os vê como dado, separados; o formulário os junta aos `valores`.
+  conteudo_de_terceiros?: Valores;
   botao: string;
   // Ferramenta do app que traz as listas de opções nomeadas (campos com `opcoes: "<chave>"`).
   ferramentaOpcoes?: string;
@@ -75,6 +78,12 @@ export type ErroDeCampo = { campo: string | null; mensagem: string };
 export type RespostaSalvar =
   | { ok: true; ids: string[]; resumo: string; segredo?: { rotulo: string; valor: string; aviso: string } }
   | { ok: false; erros: ErroDeCampo[] };
+
+// Junta os valores de terceiros aos valores do formulário (o formulário trata todos igual).
+// Recebe: o formulário como veio do servidor. Devolve: o formulário com `valores` completo.
+export function comValoresDeTerceiros(form: Formulario): Formulario {
+  return form.conteudo_de_terceiros ? { ...form, valores: { ...form.valores, ...form.conteudo_de_terceiros } } : form;
+}
 
 // Diz se um campo aparece com os valores atuais. Recebe: campo e valores.
 export function campoVisivel(campo: Pick<Campo, "mostrarSe">, valores: Valores | ItemLista): boolean {

@@ -23,7 +23,18 @@ const STATUS: Record<string, number> = {
   slug_em_uso: 409,
   email_em_uso: 409,
   ultimo_administrador: 409,
+  credencial_invalida: 401,
+  escopo_insuficiente: 403,
+  papel_insuficiente: 403,
+  limite_excedido: 429,
 };
+
+// Erro de campos do formulário (13.2): cada campo com o código da copy.
+export class CamposInvalidos extends Error {
+  constructor(public campos: { campo: string; codigo: string }[]) {
+    super("campos_invalidos");
+  }
+}
 
 // Resposta de erro padrão. Recebe: código e status (opcional). Devolve: Response JSON.
 export function jsonError(codigo: string, status?: number, extra?: Record<string, unknown>): Response {

@@ -35,6 +35,66 @@ CREATE TYPE "public"."ev_papel" AS ENUM (
 ALTER TYPE "public"."ev_papel" OWNER TO "postgres";
 
 
+CREATE TYPE "public"."ev_tipo_cliente" AS ENUM (
+    'dcr',
+    'cimd'
+);
+
+
+ALTER TYPE "public"."ev_tipo_cliente" OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_conta_limite"("p_chave" "text", "p_acao" "text", "p_janela_s" integer, "p_max" integer) RETURNS boolean
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_inicio timestamptz := pg_catalog.to_timestamp(
+    pg_catalog.floor(extract(epoch from pg_catalog.now()) / p_janela_s) * p_janela_s);
+  v_n integer;
+begin
+  insert into public.ev_limites (chave, acao, janela_inicio, contagem)
+  values (p_chave, p_acao, v_inicio, 1)
+  on conflict (chave, acao, janela_inicio) do update set contagem = public.ev_limites.contagem + 1
+  returning contagem into v_n;
+  return v_n <= p_max;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_conta_limite"("p_chave" "text", "p_acao" "text", "p_janela_s" integer, "p_max" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_cria_codigo_oauth"("p_codigo_hash" "text", "p_cliente" "uuid", "p_usuario" "uuid", "p_organizacao" "uuid", "p_escopos" "text"[], "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $_$
+begin
+  if not exists (select 1 from public.ev_oauth_clientes where id = p_cliente and p_redirect_uri = any (redirect_uris))
+     or p_code_challenge !~ '^[A-Za-z0-9_-]{43}$'
+     or not (coalesce(p_escopos, '{}') <@ array['participar', 'organizar'] and 'participar' = any (p_escopos))
+     or ('organizar' = any (p_escopos)) <> (p_organizacao is not null) then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  if not exists (select 1 from public.ev_usuarios
+                 where id = p_usuario and suspenso_em is null and termos_aceitos_em is not null) then
+    raise exception 'usuario_invalido' using errcode = 'P0001';
+  end if;
+  if p_organizacao is not null and not exists (
+       select 1 from public.ev_membros m join public.ev_organizacoes o on o.id = m.organizacao_id
+        where m.organizacao_id = p_organizacao and m.usuario_id = p_usuario
+          and m.removido_em is null and o.excluida_em is null) then
+    raise exception 'membro_invalido' using errcode = 'P0001';
+  end if;
+  insert into public.ev_oauth_codigos (codigo_hash, cliente_id, usuario_id, organizacao_id, escopos,
+                                       code_challenge, redirect_uri, expira_em)
+  values (p_codigo_hash, p_cliente, p_usuario, p_organizacao, p_escopos, p_code_challenge, p_redirect_uri,
+          pg_catalog.now() + pg_catalog.make_interval(secs => p_validade_s));
+end $_$;
+
+
+ALTER FUNCTION "public"."ev_fn_cria_codigo_oauth"("p_codigo_hash" "text", "p_cliente" "uuid", "p_usuario" "uuid", "p_organizacao" "uuid", "p_escopos" "text"[], "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."ev_fn_cria_organizacao"("p_usuario" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_limite" integer) RETURNS "uuid"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
@@ -65,6 +125,45 @@ end $$;
 
 
 ALTER FUNCTION "public"."ev_fn_cria_organizacao"("p_usuario" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_limite" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_edita_organizacao"("p_usuario" "uuid", "p_organizacao" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_descricao" "text", "p_origem" "text") RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_o public.ev_organizacoes;
+  v_campos text[] := '{}';
+begin
+  select * into v_o from public.ev_organizacoes where id = p_organizacao and excluida_em is null for update;
+  if v_o.id is null or not exists (
+       select 1 from public.ev_membros where organizacao_id = p_organizacao and usuario_id = p_usuario
+          and papel = 'administrador' and removido_em is null) then
+    raise exception 'papel_insuficiente' using errcode = 'P0001';
+  end if;
+  if p_slug <> v_o.slug and exists (select 1 from public.ev_organizacoes where slug = p_slug) then
+    raise exception 'slug_em_uso' using errcode = 'P0001';
+  end if;
+  if p_nome <> v_o.nome then v_campos := pg_catalog.array_append(v_campos, 'nome'); end if;
+  if p_slug <> v_o.slug then v_campos := pg_catalog.array_append(v_campos, 'slug'); end if;
+  if p_email_contato::extensions.citext operator(extensions.<>) v_o.email_contato then v_campos := pg_catalog.array_append(v_campos, 'email_contato'); end if;
+  if p_descricao is distinct from v_o.descricao then v_campos := pg_catalog.array_append(v_campos, 'descricao'); end if;
+  if p_origem not in ('formulario', 'mcp') then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  if pg_catalog.cardinality(v_campos) = 0 then
+    return;
+  end if;
+  update public.ev_organizacoes
+     set nome = p_nome, slug = p_slug, email_contato = p_email_contato, descricao = p_descricao
+   where id = p_organizacao;
+  perform public.ev_fn_registra_trilha(p_organizacao, null, null, 'organizacao_editada',
+    case when p_origem = 'mcp' then 'agente' else 'usuario' end, p_usuario,
+    p_origem, pg_catalog.jsonb_build_object('campos', v_campos));
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_edita_organizacao"("p_usuario" "uuid", "p_organizacao" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_descricao" "text", "p_origem" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_fn_entra_usuario"("p_google_sub" "text", "p_email" "text", "p_nome" "text") RETURNS "jsonb"
@@ -111,6 +210,90 @@ end $$;
 
 
 ALTER FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid", "p_ui" "text") RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  if p_ui is null or p_ui not in ('sim', 'nao') then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  update public.ev_credenciais
+     set ui_cliente = p_ui
+   where id = p_credencial
+     and revogada_em is null
+     and ui_cliente is distinct from p_ui;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid", "p_ui" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_revoga_credencial"("p_usuario" "uuid", "p_credencial" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare v_org uuid;
+begin
+  update public.ev_credenciais set revogada_em = pg_catalog.now()
+   where id = p_credencial and usuario_id = p_usuario and revogada_em is null
+  returning organizacao_id into v_org;
+  if not found then
+    raise exception 'nao_encontrado' using errcode = 'P0001';
+  end if;
+  perform public.ev_fn_registra_trilha(v_org, null, null, 'conector_desconectado', 'usuario', p_usuario,
+    'formulario', pg_catalog.jsonb_build_object('credencial_id', p_credencial));
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_revoga_credencial"("p_usuario" "uuid", "p_credencial" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_troca_codigo_oauth"("p_codigo_hash" "text", "p_cliente" "uuid", "p_redirect_uri" "text", "p_challenge_do_verifier" "text", "p_token_hash" "text", "p_token_prefixo" "text") RETURNS "uuid"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_c public.ev_oauth_codigos;
+  v_cred uuid;
+begin
+  select * into v_c from public.ev_oauth_codigos where codigo_hash = p_codigo_hash for update;
+  if v_c.codigo_hash is null then
+    return null;
+  end if;
+  if v_c.usado_em is not null then
+    update public.ev_credenciais set revogada_em = pg_catalog.now()
+     where id = v_c.credencial_id and revogada_em is null;
+    return null;
+  end if;
+  if v_c.expira_em <= pg_catalog.now() or v_c.cliente_id <> p_cliente or v_c.redirect_uri <> p_redirect_uri
+     or v_c.code_challenge <> p_challenge_do_verifier then
+    return null;
+  end if;
+  if not exists (select 1 from public.ev_usuarios where id = v_c.usuario_id and suspenso_em is null) then
+    return null;
+  end if;
+  if v_c.organizacao_id is not null and not exists (
+       select 1 from public.ev_membros m join public.ev_organizacoes o on o.id = m.organizacao_id
+        where m.organizacao_id = v_c.organizacao_id and m.usuario_id = v_c.usuario_id
+          and m.removido_em is null and o.excluida_em is null) then
+    return null;
+  end if;
+  insert into public.ev_credenciais (valor_hash, prefixo, usuario_id, organizacao_id, cliente_id, escopos)
+  values (p_token_hash, p_token_prefixo, v_c.usuario_id, v_c.organizacao_id, v_c.cliente_id, v_c.escopos)
+  returning id into v_cred;
+  update public.ev_oauth_codigos set usado_em = pg_catalog.now(), credencial_id = v_cred
+   where codigo_hash = p_codigo_hash;
+  perform public.ev_fn_registra_trilha(v_c.organizacao_id, null, null, 'conector_conectado', 'usuario',
+    v_c.usuario_id, 'web', pg_catalog.jsonb_build_object('credencial_id', v_cred, 'escopos', v_c.escopos));
+  return v_cred;
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_troca_codigo_oauth"("p_codigo_hash" "text", "p_cliente" "uuid", "p_redirect_uri" "text", "p_challenge_do_verifier" "text", "p_token_hash" "text", "p_token_prefixo" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_tg_atualizado_em"() RETURNS "trigger"
@@ -193,6 +376,27 @@ CREATE TABLE IF NOT EXISTS "public"."ev_convites" (
 ALTER TABLE "public"."ev_convites" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."ev_credenciais" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "valor_hash" "text" NOT NULL,
+    "prefixo" "text" NOT NULL,
+    "usuario_id" "uuid" NOT NULL,
+    "organizacao_id" "uuid",
+    "cliente_id" "uuid" NOT NULL,
+    "escopos" "text"[] NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "ultimo_uso_em" timestamp with time zone,
+    "revogada_em" timestamp with time zone,
+    "ui_cliente" "text",
+    CONSTRAINT "ev_credenciais_escopos" CHECK ((("escopos" <@ ARRAY['participar'::"text", 'organizar'::"text"]) AND ('participar'::"text" = ANY ("escopos")))),
+    CONSTRAINT "ev_credenciais_organizar" CHECK ((('organizar'::"text" = ANY ("escopos")) = ("organizacao_id" IS NOT NULL))),
+    CONSTRAINT "ev_credenciais_ui_cliente" CHECK ((("ui_cliente" IS NULL) OR ("ui_cliente" = ANY (ARRAY['sim'::"text", 'nao'::"text"]))))
+);
+
+
+ALTER TABLE "public"."ev_credenciais" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."ev_limites" (
     "chave" "text" NOT NULL,
     "acao" "text" NOT NULL,
@@ -215,6 +419,44 @@ CREATE TABLE IF NOT EXISTS "public"."ev_membros" (
 
 
 ALTER TABLE "public"."ev_membros" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."ev_oauth_clientes" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "client_id" "text" NOT NULL,
+    "tipo" "public"."ev_tipo_cliente" NOT NULL,
+    "nome" "text" NOT NULL,
+    "redirect_uris" "text"[] NOT NULL,
+    "buscado_em" timestamp with time zone,
+    "cache_ate" timestamp with time zone,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "ev_oauth_clientes_cimd" CHECK (((("tipo" = 'cimd'::"public"."ev_tipo_cliente") = ("buscado_em" IS NOT NULL)) AND (("tipo" = 'cimd'::"public"."ev_tipo_cliente") = ("cache_ate" IS NOT NULL)))),
+    CONSTRAINT "ev_oauth_clientes_nome" CHECK ((("char_length"("nome") >= 1) AND ("char_length"("nome") <= 80))),
+    CONSTRAINT "ev_oauth_clientes_uris" CHECK ((("cardinality"("redirect_uris") >= 1) AND ("cardinality"("redirect_uris") <= 10)))
+);
+
+
+ALTER TABLE "public"."ev_oauth_clientes" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."ev_oauth_codigos" (
+    "codigo_hash" "text" NOT NULL,
+    "cliente_id" "uuid" NOT NULL,
+    "usuario_id" "uuid" NOT NULL,
+    "organizacao_id" "uuid",
+    "escopos" "text"[] NOT NULL,
+    "code_challenge" "text" NOT NULL,
+    "redirect_uri" "text" NOT NULL,
+    "expira_em" timestamp with time zone NOT NULL,
+    "usado_em" timestamp with time zone,
+    "credencial_id" "uuid",
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "ev_oauth_codigos_escopos" CHECK ((("escopos" <@ ARRAY['participar'::"text", 'organizar'::"text"]) AND ('participar'::"text" = ANY ("escopos")))),
+    CONSTRAINT "ev_oauth_codigos_organizar" CHECK ((('organizar'::"text" = ANY ("escopos")) = ("organizacao_id" IS NOT NULL)))
+);
+
+
+ALTER TABLE "public"."ev_oauth_codigos" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."ev_organizacoes" (
@@ -291,6 +533,16 @@ ALTER TABLE ONLY "public"."ev_convites"
 
 
 
+ALTER TABLE ONLY "public"."ev_credenciais"
+    ADD CONSTRAINT "ev_credenciais_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."ev_credenciais"
+    ADD CONSTRAINT "ev_credenciais_valor_hash_key" UNIQUE ("valor_hash");
+
+
+
 ALTER TABLE ONLY "public"."ev_limites"
     ADD CONSTRAINT "ev_limites_pkey" PRIMARY KEY ("chave", "acao", "janela_inicio");
 
@@ -298,6 +550,21 @@ ALTER TABLE ONLY "public"."ev_limites"
 
 ALTER TABLE ONLY "public"."ev_membros"
     ADD CONSTRAINT "ev_membros_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."ev_oauth_clientes"
+    ADD CONSTRAINT "ev_oauth_clientes_client_id_key" UNIQUE ("client_id");
+
+
+
+ALTER TABLE ONLY "public"."ev_oauth_clientes"
+    ADD CONSTRAINT "ev_oauth_clientes_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."ev_oauth_codigos"
+    ADD CONSTRAINT "ev_oauth_codigos_pkey" PRIMARY KEY ("codigo_hash");
 
 
 
@@ -339,11 +606,39 @@ CREATE INDEX "ev_convites_organizacao" ON "public"."ev_convites" USING "btree" (
 
 
 
+CREATE INDEX "ev_credenciais_cliente" ON "public"."ev_credenciais" USING "btree" ("cliente_id");
+
+
+
+CREATE INDEX "ev_credenciais_organizacao" ON "public"."ev_credenciais" USING "btree" ("organizacao_id");
+
+
+
+CREATE INDEX "ev_credenciais_usuario" ON "public"."ev_credenciais" USING "btree" ("usuario_id");
+
+
+
 CREATE UNIQUE INDEX "ev_membros_ativo" ON "public"."ev_membros" USING "btree" ("organizacao_id", "usuario_id") WHERE ("removido_em" IS NULL);
 
 
 
 CREATE INDEX "ev_membros_usuario" ON "public"."ev_membros" USING "btree" ("usuario_id") WHERE ("removido_em" IS NULL);
+
+
+
+CREATE INDEX "ev_oauth_codigos_cliente" ON "public"."ev_oauth_codigos" USING "btree" ("cliente_id");
+
+
+
+CREATE INDEX "ev_oauth_codigos_credencial" ON "public"."ev_oauth_codigos" USING "btree" ("credencial_id");
+
+
+
+CREATE INDEX "ev_oauth_codigos_organizacao" ON "public"."ev_oauth_codigos" USING "btree" ("organizacao_id");
+
+
+
+CREATE INDEX "ev_oauth_codigos_usuario" ON "public"."ev_oauth_codigos" USING "btree" ("usuario_id");
 
 
 
@@ -385,6 +680,21 @@ ALTER TABLE ONLY "public"."ev_convites"
 
 
 
+ALTER TABLE ONLY "public"."ev_credenciais"
+    ADD CONSTRAINT "ev_credenciais_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."ev_oauth_clientes"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."ev_credenciais"
+    ADD CONSTRAINT "ev_credenciais_organizacao_id_fkey" FOREIGN KEY ("organizacao_id") REFERENCES "public"."ev_organizacoes"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."ev_credenciais"
+    ADD CONSTRAINT "ev_credenciais_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."ev_usuarios"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."ev_membros"
     ADD CONSTRAINT "ev_membros_organizacao_id_fkey" FOREIGN KEY ("organizacao_id") REFERENCES "public"."ev_organizacoes"("id") ON DELETE CASCADE;
 
@@ -392,6 +702,26 @@ ALTER TABLE ONLY "public"."ev_membros"
 
 ALTER TABLE ONLY "public"."ev_membros"
     ADD CONSTRAINT "ev_membros_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."ev_usuarios"("id");
+
+
+
+ALTER TABLE ONLY "public"."ev_oauth_codigos"
+    ADD CONSTRAINT "ev_oauth_codigos_cliente_id_fkey" FOREIGN KEY ("cliente_id") REFERENCES "public"."ev_oauth_clientes"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."ev_oauth_codigos"
+    ADD CONSTRAINT "ev_oauth_codigos_credencial_id_fkey" FOREIGN KEY ("credencial_id") REFERENCES "public"."ev_credenciais"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."ev_oauth_codigos"
+    ADD CONSTRAINT "ev_oauth_codigos_organizacao_id_fkey" FOREIGN KEY ("organizacao_id") REFERENCES "public"."ev_organizacoes"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."ev_oauth_codigos"
+    ADD CONSTRAINT "ev_oauth_codigos_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."ev_usuarios"("id") ON DELETE CASCADE;
 
 
 
@@ -403,10 +733,19 @@ ALTER TABLE ONLY "public"."ev_organizacoes"
 ALTER TABLE "public"."ev_convites" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."ev_credenciais" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."ev_limites" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."ev_membros" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."ev_oauth_clientes" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."ev_oauth_codigos" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."ev_organizacoes" ENABLE ROW LEVEL SECURITY;
@@ -425,8 +764,23 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."ev_fn_conta_limite"("p_chave" "text", "p_acao" "text", "p_janela_s" integer, "p_max" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_conta_limite"("p_chave" "text", "p_acao" "text", "p_janela_s" integer, "p_max" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_cria_codigo_oauth"("p_codigo_hash" "text", "p_cliente" "uuid", "p_usuario" "uuid", "p_organizacao" "uuid", "p_escopos" "text"[], "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_cria_codigo_oauth"("p_codigo_hash" "text", "p_cliente" "uuid", "p_usuario" "uuid", "p_organizacao" "uuid", "p_escopos" "text"[], "p_redirect_uri" "text", "p_code_challenge" "text", "p_validade_s" integer) TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."ev_fn_cria_organizacao"("p_usuario" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_limite" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_cria_organizacao"("p_usuario" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_limite" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_edita_organizacao"("p_usuario" "uuid", "p_organizacao" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_descricao" "text", "p_origem" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_edita_organizacao"("p_usuario" "uuid", "p_organizacao" "uuid", "p_nome" "text", "p_slug" "text", "p_email_contato" "text", "p_descricao" "text", "p_origem" "text") TO "service_role";
 
 
 
@@ -437,6 +791,21 @@ GRANT ALL ON FUNCTION "public"."ev_fn_entra_usuario"("p_google_sub" "text", "p_e
 
 REVOKE ALL ON FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid", "p_ui" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_registra_ui_cliente"("p_credencial" "uuid", "p_ui" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_revoga_credencial"("p_usuario" "uuid", "p_credencial" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_revoga_credencial"("p_usuario" "uuid", "p_credencial" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_troca_codigo_oauth"("p_codigo_hash" "text", "p_cliente" "uuid", "p_redirect_uri" "text", "p_challenge_do_verifier" "text", "p_token_hash" "text", "p_token_prefixo" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_troca_codigo_oauth"("p_codigo_hash" "text", "p_cliente" "uuid", "p_redirect_uri" "text", "p_challenge_do_verifier" "text", "p_token_hash" "text", "p_token_prefixo" "text") TO "service_role";
 
 
 
@@ -459,11 +828,23 @@ GRANT ALL ON TABLE "public"."ev_convites" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."ev_credenciais" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."ev_limites" TO "service_role";
 
 
 
 GRANT ALL ON TABLE "public"."ev_membros" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."ev_oauth_clientes" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."ev_oauth_codigos" TO "service_role";
 
 
 

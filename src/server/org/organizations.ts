@@ -2,7 +2,7 @@
 // (ev_fn_cria_organizacao). Usado pelo consentimento do conector (6.4, passo 4) no épico 8.2.
 import "server-only";
 import { z } from "zod";
-import { ORGANIZACAO_NOME_MAX, ORGANIZACAO_NOME_MIN, ORGANIZACAO_SLUG } from "@/lib/limits";
+import { ORGANIZACAO_NOME_MAX, ORGANIZACAO_NOME_MIN, ORGANIZACAO_SLUG, type Papel } from "@/lib/limits";
 import { limiteDeOrganizacoes } from "@/server/auth/allowlist";
 import { db } from "@/server/db/client";
 import type { Usuario } from "@/server/db/users";
@@ -29,4 +29,21 @@ export async function createOrganization(usuario: Pick<Usuario, "id" | "email">,
   });
   if (error) throw error;
   return data as string;
+}
+
+export type OrganizacaoDoUsuario = { id: string; slug: string; nome: string; papel: Papel };
+
+// Organizações ativas de que o usuário é membro ativo, com o papel (consentimento, 6.4 passo 4).
+// Recebe: o id do usuário. Devolve: a lista em ordem de nome.
+export async function listOrganizationsForUser(usuarioId: string): Promise<OrganizacaoDoUsuario[]> {
+  const { data, error } = await db()
+    .from("ev_membros")
+    .select("papel, ev_organizacoes!inner(id, slug, nome, excluida_em)")
+    .eq("usuario_id", usuarioId)
+    .is("removido_em", null)
+    .is("ev_organizacoes.excluida_em", null);
+  if (error) throw error;
+  return data
+    .map((m) => ({ id: m.ev_organizacoes.id, slug: m.ev_organizacoes.slug, nome: m.ev_organizacoes.nome, papel: m.papel }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
