@@ -84,7 +84,7 @@ export async function register(
 
 // Cancela uma inscrição da própria pessoa (11.5, 11.8) e avisa: ela recebe a confirmação do
 // cancelamento e quem subiu da espera recebe o ingresso. Recebe: usuário, id da inscrição e
-// origem. Inscrição de outra pessoa é igual a inexistente. Devolve: o título do evento.
+// origem. Inscrição de outra pessoa é igual a inexistente. Devolve: o título (uso interno).
 export async function cancelRegistration(usuario: { id: string; email: string }, inscricaoId: string, origem: Origem): Promise<{ titulo: string }> {
   if (!UUID.test(inscricaoId)) throw new CamposInvalidos([{ campo: "inscricao", codigo: "inscricao_invalida" }]);
   const { data: i, error: e1 } = await db().from("ev_inscricoes").select("id, evento_id, email").eq("id", inscricaoId).eq("usuario_id", usuario.id).maybeSingle();

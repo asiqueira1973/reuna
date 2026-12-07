@@ -646,7 +646,7 @@ Pt-BR, frases curtas, "você". Conteúdo final em `src/lib/copy.ts`; trechos-cha
 
 | Situação | Texto |
 |---|---|
-| Inscrição confirmada | "Pronto, sua vaga em {evento} está garantida. O ingresso está no seu e-mail e aqui." |
+| Inscrição confirmada | E-mail: "Pronto, sua vaga em {evento} está garantida." Ao agente (sem o título, 20.3): "Pronto, sua vaga está garantida. O ingresso está no seu e-mail e neste link (pessoal, não compartilhe):" |
 | Lista de espera | "O evento lotou. Você é a {n}ª pessoa na lista de espera. Se abrir vaga, você entra sozinho e recebe um e-mail." |
 | Promovido | "Abriu uma vaga e ela é sua: você está confirmado em {evento}." |
 | Esgotado | "As vagas acabaram e este evento não tem lista de espera." |
