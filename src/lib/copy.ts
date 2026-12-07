@@ -123,6 +123,11 @@ export const ERROS: Record<string, string> = {
   confirmacao_expirada: "Este link venceu: ele vale 30 minutos. Faça a inscrição de novo na página do evento.",
   ingresso_invalido: "Este link de ingresso não vale mais. Se você pediu um novo, use o do e-mail mais recente.",
   reemissao_invalida: "Este link já foi usado, venceu (vale 30 minutos) ou não existe. Peça de novo em \"Perdi meu ingresso\", na página do evento.",
+  // Ingresso no chat e check-in (8.7).
+  sem_ingresso: "Você não tem inscrição confirmada nem na lista de espera neste evento.",
+  sem_checkin: "Esta pessoa ainda não fez check-in.",
+  desfazer_expirado: "O check-in foi há mais de 24 horas; não dá mais para desfazer.",
+  informe_checkin: "Diga quem: o código do ingresso, o id da inscrição ou o nome.",
 };
 
 // Mensagem de "capacidade abaixo" com o número de ocupadas (15).
@@ -274,6 +279,46 @@ export const COPY_INGRESSO = {
   indisponivel: "Ingresso indisponível",
 };
 
+// Resultado da porta (8.7, 11.12): no chat e na página /checkin/{evento}.
+export const COPY_CHECKIN = {
+  resultado: {
+    ok: (nome: string) => `Ok, ${nome}. Check-in feito.`,
+    ja_entrou: (hora: string, quem: string | null) => (quem ? `Já entrou às ${hora} (check-in feito por ${quem}).` : `Já entrou às ${hora}.`),
+    nao_confirmada: (situacao: string) => `Inscrição não confirmada (${situacao}). Não entra.`,
+    outro_evento: "Ingresso de outro evento.",
+    nao_encontrado: "Ingresso não encontrado. Confira o código ou procure pelo nome.",
+    evento_indisponivel: "Este evento não está aberto para check-in (cancelado ou rascunho).",
+  },
+  desfeito: (nome: string) => `Check-in de ${nome} desfeito.`,
+  varios: (n: number) => `${n} pessoas com esse nome. Nada foi registrado: diga qual (pelo id).`,
+  ninguem: "Nenhum confirmado com esse nome.",
+  // Página /checkin/{evento}.
+  titulo: "Check-in",
+  camera: "Aponte a câmera para o QR do ingresso.",
+  cameraLigar: "Ligar a câmera",
+  cameraNegada: "Sem acesso à câmera. Permita a câmera nas configurações do navegador ou procure pelo nome.",
+  cameraIndisponivel: "Este navegador não lê QR pela câmera. Procure pelo nome.",
+  buscar: "Procurar pelo nome",
+  buscarDica: "Pelo menos 2 letras.",
+  entrar: "Check-in",
+  jaEntrou: "Já entrou",
+  desfazer: "Desfazer",
+  proximo: "Pronto para o próximo.",
+  semPermissao: "Esta página é só para a equipe do evento. Entre com a conta Google da equipe.",
+  entrarGoogle: "Entrar com Google",
+  contagem: (feitos: number, total: number) => `${feitos} de ${total} já entraram`,
+};
+
+// Cartão de ingresso no chat (16; ui/ingresso).
+export const COPY_CARTAO = {
+  qrAlt: "QR code do ingresso",
+  mostrar: "Mostre este código na entrada.",
+  abrir: "Abrir o ingresso",
+  semQr: "O QR aparece quando a inscrição for confirmada.",
+  textoModelo: "Ingresso pronto. O cartão com o QR está na conversa. Link pessoal do ingresso (não compartilhe):",
+  escolher: "Você tem mais de uma inscrição próxima. Diga de qual evento quer o ingresso:",
+};
+
 // Página do convite (/convite/{token}, 10.1) e a de convite aceito.
 export const COPY_CONVITE = {
   titulo: (org: string) => `Convite para a equipe de ${org}`,
@@ -399,6 +444,9 @@ export const COPY_MCP = {
     buscar_eventos: "Buscar eventos",
     ver_evento: "Ver evento",
     minhas_inscricoes: "Minhas inscrições",
+    ver_ingresso: "Ver ingresso",
+    registrar_checkin: "Fazer check-in",
+    desfazer_checkin: "Desfazer check-in",
   } as Record<string, string>,
   descricoes: {
     quem_sou_eu: `Diz quem conectou o ${NOME_PRODUTO}, o que esta conexão pode fazer (participar de eventos e, se tiver, organizar) e, para quem organiza, qual organização e com que papel. Use no começo da conversa. ${AVISO_TERCEIROS}`,
@@ -407,6 +455,9 @@ export const COPY_MCP = {
     buscar_eventos: `Busca eventos públicos com inscrição pelo ${NOME_PRODUTO} que ainda não terminaram. Filtros: texto (título, descrição, cidade), cidade, UF, formato (presencial ou online) e intervalo de datas (AAAA-MM-DD). 20 por página; passe pagina para ver mais. ${AVISO_TERCEIROS}`,
     ver_evento: `Mostra um evento pelo slug, pelo link (…/e/slug) ou pelo id: data, local, vagas, se as inscrições estão abertas, as perguntas da inscrição e se você já está inscrito. Evento só com link (não listado) abre só por slug ou link. Para se inscrever, use o formulário de inscrição. ${AVISO_TERCEIROS}`,
     minhas_inscricoes: `Lista as inscrições de quem conectou: próximas e passadas, com situação (confirmada, lista de espera, cancelada…), posição na espera e o evento. Use antes de cancelar. ${AVISO_TERCEIROS}`,
+    ver_ingresso: `Mostra o ingresso de quem conectou num evento (passe o slug ou o link; sem evento, o da única inscrição próxima): um cartão com o QR para a entrada e o link pessoal do ingresso. Cada chamada gera um QR novo para o chat; o do e-mail continua valendo. Com mais de uma inscrição próxima, devolve a lista para a pessoa escolher. ${AVISO_TERCEIROS}`,
+    registrar_checkin: `Faz o check-in de uma pessoa num evento da organização (na porta). Passe o evento e um destes: o código do ingresso (o texto do QR, EV1:…, ou o link /i/…), o id da inscrição, ou o nome. Se o nome casar com mais de uma pessoa, nada é registrado e volta a lista: pergunte qual. O check-in vale uma vez; a segunda tentativa diz a hora e quem fez. ${AVISO_TERCEIROS}`,
+    desfazer_checkin: "Desfaz o check-in de uma inscrição (por engano), até 24 horas depois. Passe o id da inscrição, que vem do registrar_checkin.",
   } as Record<string, string>,
   podeFazer: {
     participar: "Encontrar eventos, se inscrever, ver e cancelar as próprias inscrições.",

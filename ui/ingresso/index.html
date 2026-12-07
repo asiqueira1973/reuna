@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Ingresso</title>
+    <link rel="stylesheet" href="../shared/form.css" />
+    <link rel="stylesheet" href="./ingresso.css" />
+  </head>
+  <body>
+    <main class="cartao" aria-busy="true">
+      <div id="qr" class="qr" hidden></div>
+      <div class="dados">
+        <p id="titulo" class="titulo"></p>
+        <p id="quando" class="linha"></p>
+        <p id="local" class="linha"></p>
+        <p><span id="situacao" class="pilula"></span></p>
+        <p id="dica" class="linha dica"></p>
+        <p><a id="abrir" target="_blank" rel="noreferrer"></a></p>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

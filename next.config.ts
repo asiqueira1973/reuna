@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 // 8.6: Turnstile na CSP (script e frame da Cloudflare) e, em /i, /confirmar, /novo-ingresso e
 // /api/ingresso (o token vai na URL): Referer só para o próprio site (same-origin; com no-referrer o
 // navegador manda Origin: null nos POST dos botões e a checagem de origem recusa), noindex e sem
-// cache. /checkin chega no 8.7.
+// cache. 8.7: câmera só em /checkin (Permissions-Policy camera=(self)); no resto, camera=().
 const isDev = process.env.NODE_ENV === "development";
 const csp = [
   "default-src 'self'",
@@ -34,6 +34,15 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+      {
+        source: "/checkin/:path*",
+        headers: [
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "private, no-store" },
         ],
       },
       ...["/i/:path*", "/confirmar/:path*", "/novo-ingresso/:path*", "/api/ingresso/:path*"].map((source) => ({

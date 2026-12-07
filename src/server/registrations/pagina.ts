@@ -280,7 +280,8 @@ export async function requireInscricaoPorToken(token: string): Promise<Ingresso 
   const { data, error } = await db()
     .from("ev_inscricoes")
     .select("id, nome, situacao, posicao_espera, checkin_em, evento_id, anonimizada_em")
-    .eq("ingresso_token_hash", hashToken(token))
+    // O código do e-mail ou o do chat (8.7): os dois são credencial da mesma inscrição.
+    .or(`ingresso_token_hash.eq.${hashToken(token)},ingresso_chat_hash.eq.${hashToken(token)}`)
     .maybeSingle();
   if (error) throw error;
   if (!data || data.anonimizada_em) return null;
