@@ -296,7 +296,7 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 
 **`ev_perguntas`** — `id` uuid pk · `evento_id` · `ordem` smallint (1–5) · `texto` text (até 200) · `tipo` ev_tipo_pergunta · `opcoes` text[] nulo (só em `escolha_unica`, 2–10 opções) · `obrigatoria` bool default false · `arquivada_em` nulo (ativa; pergunta com resposta é arquivada, não apagada). Único (`evento_id`, `ordem`) onde ativa.
 
-**`ev_inscricoes`** — `id` uuid pk · `evento_id` · `usuario_id` → ev_usuarios nulo (inscrição pela página sem Google) · `nome` text (2–120) · `email` citext · `situacao` ev_situacao_inscricao · `posicao_espera` int nulo (fora da espera) · `origem` ev_origem_inscricao · `ingresso_token_hash` text unique nulo (antes de confirmar o e-mail) · `ingresso_versao` int default 1 · `email_token_hash` text nulo (só em `pendente_email`) · `reemissao_token_hash` text unique nulo (nenhum pedido de ingresso novo em aberto; 8.6) · `reemissao_ate` timestamptz nulo (idem) · `ingresso_chat_hash` text unique nulo (o QR nunca foi mostrado no chat, ou foi gerado ingresso novo; 8.7) · `pendente_ate` timestamptz nulo (só em `pendente_email`) · `segura_vaga` bool nulo (só em `pendente_email`: true se havia vaga; false se vai para a espera ao confirmar) · `confirmada_em` nulo · `checkin_em` nulo (não entrou) · `checkin_por` → ev_usuarios nulo · `cancelada_em` nulo · `cancelada_por` ev_cancelada_por nulo · `criado_em` · `atualizado_em` · `anonimizada_em` nulo. Único parcial (`evento_id`, `email`) onde `situacao in ('pendente_email','confirmada','lista_espera')`. Índices: (`evento_id`, `situacao`, `posicao_espera`); (`usuario_id`); (`email`).
+**`ev_inscricoes`** — `id` uuid pk · `evento_id` · `usuario_id` → ev_usuarios nulo (inscrição pela página sem Google) · `nome` text (2–120) · `email` citext · `situacao` ev_situacao_inscricao · `posicao_espera` int nulo (fora da espera) · `origem` ev_origem_inscricao · `ingresso_token_hash` text unique nulo (antes de confirmar o e-mail) · `ingresso_versao` int default 1 · `email_token_hash` text nulo (só em `pendente_email`) · `reemissao_token_hash` text unique nulo (nenhum pedido de ingresso novo em aberto; 8.6) · `reemissao_ate` timestamptz nulo (idem) · `ingresso_chat_hash` text unique nulo (o QR nunca foi mostrado no chat, ou foi gerado ingresso novo; 8.7) · `pendente_ate` timestamptz nulo (só em `pendente_email`) · `segura_vaga` bool nulo (só em `pendente_email`: true se havia vaga; false se vai para a espera ao confirmar) · `confirmada_em` nulo · `checkin_em` nulo (não entrou) · `checkin_por` → ev_usuarios nulo · `cancelada_em` nulo · `cancelada_por` ev_cancelada_por nulo · `criado_em` · `atualizado_em` · `anonimizada_em` nulo · `dados_codigo_hash` text nulo (nenhum código de dados pedido pelo `/i` em aberto; 8.10) · `dados_codigo_ate` timestamptz nulo (idem) · `dados_codigo_tentativas` smallint default 0 (8.10). Único parcial (`evento_id`, `email`) onde `situacao in ('pendente_email','confirmada','lista_espera')`. Índices: (`evento_id`, `situacao`, `posicao_espera`); (`usuario_id`); (`email`).
 
 **`ev_respostas`** — `inscricao_id` · `pergunta_id` · `valor` text (até 500). PK (`inscricao_id`, `pergunta_id`).
 
@@ -314,12 +314,12 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 
 **`ev_limites`** (anti-abuso) — `chave` text (`ip:{hmac}`, `usuario:{id}`, `email:{hmac}`) · `acao` text · `janela_inicio` timestamptz · `contagem` int. PK (`chave`, `acao`, `janela_inicio`). Apagada após 2 dias.
 
-**`ev_acoes_pendentes`** (decisão D sem formulário, 13.5) — `id` uuid pk · `usuario_id` · `organizacao_id` · `acao` text · `parametros` jsonb · `resumo` text · `token_hash` text unique · `expira_em` (15 min) · `confirmada_em` nulo · `criado_em`.
+**`ev_acoes_pendentes`** (decisão D sem formulário, 13.5) — `id` uuid pk · `usuario_id` · `organizacao_id` nulo (só em `excluir_meus_dados`, que não é de organização; 8.10) · `acao` text · `parametros` jsonb · `resumo` text · `token_hash` text unique · `expira_em` (15 min) · `confirmada_em` nulo · `criado_em`.
 
 ### 7.4 Exclusão
 | Entidade | Estratégia |
 |---|---|
-| Organização | soft (`excluida_em`); 30 dias depois a faxina apaga eventos, inscrições e membros |
+| Organização | soft (`excluida_em`); 30 dias depois a faxina anonimiza as inscrições dos eventos dela, apaga os convites e revoga as conexões; a linha da organização, os eventos e os membros ficam (trilha e contagens; o gatilho do último administrador impede remover os membros) (8.10) |
 | Evento | nunca apagado pelo organizador: rascunho sem inscrição pode ser apagado (hard); o resto é cancelado |
 | Inscrição | soft (situação `cancelada`/`expirada`); anonimizada pela retenção (11.27) ou a pedido do titular |
 | Membro | soft (`removido_em`) |
@@ -343,6 +343,12 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_exige_porta(membro, evento_id)` | função (8.7) | Membro ativo de qualquer papel da organização do evento |
 | `ev_fn_ingresso_chat(inscricao_id)` | função (8.7) | Código do QR mostrado no chat (`ver_ingresso`): só o hash; cada pedido troca o anterior; o do e-mail continua valendo |
 | `ev_fn_adicionar_inscrito(membro, organizacao, evento, nome, email, respostas, origem)` | função (8.8) | Organizador ou acima; chama `ev_fn_inscrever` com a origem `equipe`, que ignora o período de inscrição (não as vagas) e registra o membro na trilha |
+| `ev_fn_anonimiza_inscricoes(ids)` | função (8.10) | Nome "Participante", e-mail `anon-{id}@invalido`, sem usuário, tokens, reemissão e código; apaga as respostas; na fila, endereço anônimo e sem corpo. Situação e check-in ficam |
+| `ev_fn_excluir_dados_titular(usuario, email, trilha_origem)` | função (8.10) | Excluir os próprios dados: cancela as ativas sem check-in de eventos que não terminaram (sobe a espera) e anonimiza todas; devolve uma linha jsonb com os promovidos |
+| `ev_fn_pede_codigo_dados(token_hash, codigo_hash)` / `ev_fn_confere_codigo_dados(token_hash, codigo_hash)` | função (8.10) | Código de 6 dígitos do `/i`: 10 min, 5 tentativas, uso único |
+| `ev_fn_faxina()` | função (8.10) | Rotina diária da 11.27 (encerra, anonimiza até 5000 por dia, limpa fila, trilha, limites e pedidos D; organização excluída há 30 dias) |
+| `ev_fn_expirar_pendentes_todas()` | função (8.10) | Versão do cron de `ev_fn_expirar_pendentes`: todos os eventos, uma linha jsonb com o evento de cada promovido; evento que já terminou não promove |
+| `ev_fn_tamanho_banco()` | função (8.10) | MB do banco inteiro e das `ev_*` (11.28) |
 | `ev_fn_registra_mensagem(membro, organizacao, evento, publico, assunto, corpo, origem)` | função (8.8) | Trava o evento; recusa a 6ª mensagem em 24 h (11.16) e público vazio; grava `ev_mensagens` e a trilha; devolve os destinatários |
 | `ev_fn_cancelar_evento(membro, organizacao, evento, motivo, origem)` | função (8.9) | Só `publicado` que não terminou; evento `cancelado` com o motivo; todas as inscrições ativas `cancelada` por `evento_cancelado`; devolve quem avisar (o servidor manda o e-mail) |
 | `ev_fn_remover_inscrito(membro, organizacao, inscricao, origem)` | função (8.9) | Inscrição ativa `cancelada` por `organizacao`; promove a espera |
@@ -502,7 +508,9 @@ Cada página existe porque **não cabe no chat**. Sem motivo, não existe.
 | `/i/{token}` | participante | Mostrar o QR na porta sem depender do chat (sinal fraco, agente lento, sem conta); .ics |
 | `/o/{slug}` | público | Lista de eventos públicos da organização; link na bio do organizador |
 | `/checkin/{evento}` | recepção | **Câmera**: formulário no chat roda em iframe sem acesso garantido à câmera; leitura contínua e rápida |
-| `/confirmar-acao/{token}` | organizador | Decisão D em cliente sem formulário: o clique precisa vir de fora do modelo (13.5) |
+| `/confirmar-acao/{token}` | organizador; qualquer usuário em `excluir_meus_dados` | Decisão D em cliente sem formulário: o clique precisa vir de fora do modelo (13.5) |
+| `/i/{token}/dados` | participante sem conta | Exportar ou excluir os dados sem conta Google: o código vai ao e-mail da inscrição, fora do chat (20.2; 8.10) |
+| `/dados-excluidos` | participante sem conta | Fim da exclusão pelo `/i`: o ingresso já não vale, então não há para onde voltar (8.10) |
 
 ### 10.2 Formulários no chat
 | Formulário | Quem | Classe | Campos principais |

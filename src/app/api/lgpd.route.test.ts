@@ -209,22 +209,23 @@ describe("cron diário (7.4, 11.27, 11.28)", () => {
     process.env.ADMIN_EMAIL = `admin-${sufixo}@lgpd.dev`;
     process.env.ALERTA_BANCO_LIMITE_MB = "1";
     await db().from("ev_notificacoes").delete().like("chave_idempotencia", "alerta_banco:%");
-    // Um e-mail que falhou há 20 minutos é retentado.
+    // Um e-mail que falhou e um que ficou pendente há 20 minutos são retentados.
     const chave = `lgpd-retentar-${sufixo}`;
-    await db().from("ev_notificacoes").insert({ tipo: "teste", email: `z-${sufixo}@lgpd.dev`, assunto: "Oi", corpo_html: "<p>x</p>", corpo_texto: "x", chave_idempotencia: chave, situacao: "falhou", tentativas: 1, criado_em: new Date(Date.now() - 20 * 60000).toISOString() });
+    const linha = (c: string, situacao: "falhou" | "pendente") => ({ tipo: "teste", email: `z-${sufixo}@lgpd.dev`, assunto: "Oi", corpo_html: "<p>x</p>", corpo_texto: "x", chave_idempotencia: c, situacao, tentativas: situacao === "falhou" ? 1 : 0, criado_em: new Date(Date.now() - 20 * 60000).toISOString() });
+    await db().from("ev_notificacoes").insert([linha(chave, "falhou"), linha(`${chave}-p`, "pendente")]);
     const res = await cron(`Bearer ${process.env.CRON_SECRET}`);
     expect(res.status).toBe(200);
     const j = (await res.json()) as { faxina: Record<string, number>; retentados: number; banco: { total_mb: number; alerta: boolean } };
     expect(j.faxina).toHaveProperty("inscricoes_anonimizadas");
-    expect(j.retentados).toBeGreaterThanOrEqual(1);
-    expect((await db().from("ev_notificacoes").select("situacao").eq("chave_idempotencia", chave).single()).data!.situacao).toBe("enviada");
+    expect(j.retentados).toBeGreaterThanOrEqual(2);
+    for (const c of [chave, `${chave}-p`]) expect((await db().from("ev_notificacoes").select("situacao").eq("chave_idempotencia", c).single()).data!.situacao).toBe("enviada");
     expect(j.banco.alerta).toBe(true);
     const alertas = () => enviados.filter((m) => m.to === process.env.ADMIN_EMAIL && m.subject === COPY_EMAIL.alertaBanco.assunto).length;
     expect(alertas()).toBe(1);
     await cron(`Bearer ${process.env.CRON_SECRET}`);
     expect(alertas()).toBe(1);
     await db().from("ev_notificacoes").delete().like("chave_idempotencia", `alerta_banco:%`);
-    await db().from("ev_notificacoes").delete().eq("chave_idempotencia", chave);
+    await db().from("ev_notificacoes").delete().like("chave_idempotencia", `${chave}%`);
   });
   it("login recusado por e-mail em uso: um alerta por dia, sem o e-mail da pessoa", async () => {
     await db().from("ev_notificacoes").delete().like("chave_idempotencia", "alerta_email_em_uso:%");

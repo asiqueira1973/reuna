@@ -903,20 +903,20 @@ begin
   select coalesce(pg_catalog.array_agg(i.id), '{}') into v_ids from public.ev_inscricoes i
    where i.anonimizada_em is null and (i.email operator(extensions.=) v_email or (p_usuario is not null and i.usuario_id = p_usuario));
 
-  -- Ativas de eventos que não terminaram: cancela, evento por evento (trava do evento primeiro).
+  -- Ativas sem check-in de eventos que não terminaram: cancela, evento por evento (trava do evento primeiro).
   for v_ev in
     select distinct i.evento_id from public.ev_inscricoes i
       join public.ev_eventos e on e.id = i.evento_id
-     where i.id = any (v_ids) and i.situacao in ('pendente_email', 'confirmada', 'lista_espera') and e.fim_em > pg_catalog.now()
+     where i.id = any (v_ids) and i.situacao in ('pendente_email', 'confirmada', 'lista_espera') and i.checkin_em is null and e.fim_em > pg_catalog.now()
   loop
     select * into v_e from public.ev_eventos where id = v_ev for update;
     select bool_or(i.situacao = 'confirmada' or (i.situacao = 'pendente_email' and coalesce(i.segura_vaga, false))) into v_ocupava
-      from public.ev_inscricoes i where i.evento_id = v_ev and i.id = any (v_ids) and i.situacao in ('pendente_email', 'confirmada', 'lista_espera');
+      from public.ev_inscricoes i where i.evento_id = v_ev and i.id = any (v_ids) and i.situacao in ('pendente_email', 'confirmada', 'lista_espera') and i.checkin_em is null;
     perform pg_catalog.set_config('ev.via_funcao', 'on', true);
     update public.ev_inscricoes i
        set situacao = 'cancelada', cancelada_em = pg_catalog.now(), cancelada_por = 'participante',
            posicao_espera = null, segura_vaga = null
-     where i.evento_id = v_ev and i.id = any (v_ids) and i.situacao in ('pendente_email', 'confirmada', 'lista_espera');
+     where i.evento_id = v_ev and i.id = any (v_ids) and i.situacao in ('pendente_email', 'confirmada', 'lista_espera') and i.checkin_em is null;
     get diagnostics v_n = row_count;
     perform pg_catalog.set_config('ev.via_funcao', 'off', true);
     v_canceladas := v_canceladas + v_n;
@@ -1096,7 +1096,7 @@ begin
        set situacao = 'expirada', email_token_hash = null, pendente_ate = null, segura_vaga = null
      where evento_id = v_ev and situacao = 'pendente_email' and pendente_ate <= pg_catalog.now();
     perform pg_catalog.set_config('ev.via_funcao', 'off', true);
-    if exists (select 1 from public.ev_eventos where id = v_ev and situacao = 'publicado') then
+    if exists (select 1 from public.ev_eventos where id = v_ev and situacao = 'publicado' and fim_em > pg_catalog.now()) then
       return query select * from public.ev_fn_promove_espera(v_ev, 'cron');
     end if;
   end loop;
@@ -1104,6 +1104,29 @@ end $$;
 
 
 ALTER FUNCTION "public"."ev_fn_expirar_pendentes"("p_evento" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_expirar_pendentes_todas"() RETURNS "jsonb"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+declare
+  v_ev uuid;
+  v_promovidos jsonb := '[]'::jsonb;
+begin
+  for v_ev in
+    select distinct i.evento_id from public.ev_inscricoes i
+     where i.situacao = 'pendente_email' and i.pendente_ate <= pg_catalog.now()
+     order by i.evento_id
+  loop
+    select v_promovidos || coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('evento_id', v_ev, 'inscricao_id', p.inscricao_id, 'token', p.token)), '[]'::jsonb)
+      into v_promovidos from public.ev_fn_expirar_pendentes(v_ev) p;
+  end loop;
+  return pg_catalog.jsonb_build_object('promovidos', v_promovidos);
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_expirar_pendentes_todas"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_fn_faxina"() RETURNS "jsonb"
@@ -2942,6 +2965,11 @@ GRANT ALL ON FUNCTION "public"."ev_fn_exige_porta"("p_usuario" "uuid", "p_evento
 
 REVOKE ALL ON FUNCTION "public"."ev_fn_expirar_pendentes"("p_evento" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_expirar_pendentes"("p_evento" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_expirar_pendentes_todas"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_expirar_pendentes_todas"() TO "service_role";
 
 
 

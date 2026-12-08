@@ -16,26 +16,22 @@ const ALERTA_FRACAO = 0.7;
 
 const hoje = () => new Date().toISOString().slice(0, 10);
 
-// Expira as pendentes vencidas (11.6) e avisa os promovidos, agrupados por evento. Devolve: quantos subiram.
+// Expira as pendentes vencidas (11.6) de todos os eventos e avisa os promovidos, agrupados por
+// evento. A função devolve uma linha jsonb (a API corta listas em 1000 linhas); evento que já
+// terminou não promove ninguém. Devolve: quantos subiram.
 async function expirarPendentes(): Promise<number> {
-  const { data, error } = await db().rpc("ev_fn_expirar_pendentes", { p_evento: null as unknown as string });
+  const { data, error } = await db().rpc("ev_fn_expirar_pendentes_todas");
   if (error) throw error;
-  if (!data?.length) return 0;
-  const { data: linhas, error: e2 } = await db().from("ev_inscricoes").select("id, evento_id").in("id", data.map((p) => p.inscricao_id));
-  if (e2) throw e2;
-  const eventoDe = new Map(linhas.map((l) => [l.id, l.evento_id]));
+  const promovidos = ((data as { promovidos?: (Promovido & { evento_id: string })[] })?.promovidos ?? []);
   const porEvento = new Map<string, Promovido[]>();
-  for (const p of data) {
-    const ev = eventoDe.get(p.inscricao_id);
-    if (ev) porEvento.set(ev, [...(porEvento.get(ev) ?? []), p]);
-  }
-  for (const [eventoId, promovidos] of porEvento) {
+  for (const p of promovidos) porEvento.set(p.evento_id, [...(porEvento.get(p.evento_id) ?? []), { inscricao_id: p.inscricao_id, token: p.token }]);
+  for (const [eventoId, lista] of porEvento) {
     const e = await eventWithOrg(eventoId);
     if (!e) continue;
-    await notifyPromoted(e, promovidos);
+    await notifyPromoted(e, lista);
     invalidar(tagEvento(e.slug), tagOrganizacao(e.organizacao.slug));
   }
-  return data.length;
+  return promovidos.length;
 }
 
 // Retenta e-mails pendentes ou que falharam (com corpo, abaixo do limite de tentativas), os mais

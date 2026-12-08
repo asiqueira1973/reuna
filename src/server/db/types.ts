@@ -519,6 +519,9 @@ isOneToOne: false
               "inscricao_id": string,"token": string
             }[]
                            },
+"ev_fn_expirar_pendentes_todas":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "ev_fn_faxina":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },

@@ -49,6 +49,7 @@ export async function exportData(t: Titular): Promise<Record<string, unknown>> {
       .or(filtro)
       .is("anonimizada_em", null)
       .order("criado_em")
+      .order("id")
       .range(de, de + BLOCO - 1);
     if (error) throw error;
     linhas.push(...(data as unknown as LinhaInscricao[]));
@@ -135,12 +136,21 @@ function hmacCodigo(tokenHash: string, codigo: string): string {
   return createHmac("sha256", secret).update(`reuna:codigo-dados:v1\n${tokenHash}:${codigo}`).digest("hex");
 }
 
-// Manda o código ao e-mail da inscrição do link /i. Limite: 3 por hora por ingresso. Erros:
+// Manda o código ao e-mail da inscrição do link /i. Limite: 3 por hora por inscrição (o link do
+// e-mail e o do chat contam juntos); link que não existe não conta nem grava nada. Erros:
 // ingresso_invalido, limite_excedido.
 export async function requestDataCode(token: string): Promise<void> {
   if (!TOKEN.test(token)) throw new DomainError("ingresso_invalido", 404);
   const tokenHash = hashToken(token);
-  if (!(await withinLimit(`ingresso:${tokenHash.slice(0, 32)}`, "codigo_dados", 3600, 3))) throw new DomainError("limite_excedido", 429);
+  const { data: i, error: e0 } = await db()
+    .from("ev_inscricoes")
+    .select("id")
+    .or(`ingresso_token_hash.eq.${tokenHash},ingresso_chat_hash.eq.${tokenHash}`)
+    .is("anonimizada_em", null)
+    .maybeSingle();
+  if (e0) throw e0;
+  if (!i) throw new DomainError("ingresso_invalido", 404);
+  if (!(await withinLimit(`inscricao:${i.id}`, "codigo_dados", 3600, 3))) throw new DomainError("limite_excedido", 429);
   const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const { data, error } = await db().rpc("ev_fn_pede_codigo_dados", { p_token_hash: tokenHash, p_codigo_hash: hmacCodigo(tokenHash, codigo) });
   if (error) {
