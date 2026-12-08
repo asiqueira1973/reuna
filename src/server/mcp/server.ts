@@ -13,6 +13,7 @@ import { formularioOrganizacao } from "./forms/organizacao";
 import { formularioDespublicarEvento, formularioPublicarEvento } from "./forms/publicacao";
 import { formularioDisponivel, registrarFormulario, type DefinicaoFormulario } from "./forms/registrar";
 import { exigirAnotacoes, type ToolContext } from "./kit";
+import { registrarCheckin, registrarDesfazerCheckin, registrarVerIngresso } from "./checkin";
 import { registrarBuscarEventos, registrarListarEquipe, registrarListarEventos, registrarMinhasInscricoes, registrarQuemSouEu, registrarVerEvento } from "./read";
 import { registrarRecursoDoFormulario } from "./ui";
 
@@ -30,6 +31,9 @@ export function buildMcpServer(ctx: ToolContext): McpServer {
   registrarMinhasInscricoes(server, ctx);
   registrarListarEquipe(server, ctx);
   registrarListarEventos(server, ctx);
+  registrarVerIngresso(server, ctx);
+  registrarCheckin(server, ctx);
+  registrarDesfazerCheckin(server, ctx);
   const formularios = FORMULARIOS.filter((f) => formularioDisponivel(ctx, f));
   if (ctx.ui !== "nao" && formularios.length) registrarRecursoDoFormulario(server);
   for (const f of formularios) registrarFormulario(server, ctx, f);

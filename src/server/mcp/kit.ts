@@ -62,8 +62,9 @@ export async function consultar(fn: () => Promise<Record<string, unknown>>): Pro
 type Config = { title?: string; annotations?: Record<string, unknown> } & Record<string, unknown>;
 
 // Operações diretas do agente (classe O, 11.19): gravam sem formulário, então são escrita.
-// Entram com o check-in (8.7).
-export const OPERACOES = new Set<string>([]);
+// Entram com o check-in (8.7). O nome registrar_checkin vem da spec (13.3); não é a prévia de um
+// formulário (registrar_<acao>).
+export const OPERACOES = new Set<string>(["registrar_checkin", "desfazer_checkin"]);
 
 // Todo registro de ferramenta ganha título e dicas: leitura (consultas, opções e
 // abrir_formulario_*, que não gravam) ou escrita (salvar_*, registrar_* e as operações da classe
@@ -74,7 +75,7 @@ export function exigirAnotacoes(server: McpServer): void {
   (server as unknown as { registerTool: typeof original }).registerTool = (nome, config, cb) => {
     const title = config.title;
     if (!title) throw new Error(`ferramenta sem título: ${nome}`);
-    const formulario = /^(salvar|registrar)_/.test(nome);
+    const formulario = /^(salvar|registrar)_/.test(nome) && !OPERACOES.has(nome);
     const escrita = formulario || OPERACOES.has(nome);
     const annotations = { ...config.annotations, title, readOnlyHint: !escrita, destructiveHint: formulario, openWorldHint: false };
     return original(nome, { ...config, annotations }, cb);

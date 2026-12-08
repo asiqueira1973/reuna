@@ -296,7 +296,7 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 
 **`ev_perguntas`** — `id` uuid pk · `evento_id` · `ordem` smallint (1–5) · `texto` text (até 200) · `tipo` ev_tipo_pergunta · `opcoes` text[] nulo (só em `escolha_unica`, 2–10 opções) · `obrigatoria` bool default false · `arquivada_em` nulo (ativa; pergunta com resposta é arquivada, não apagada). Único (`evento_id`, `ordem`) onde ativa.
 
-**`ev_inscricoes`** — `id` uuid pk · `evento_id` · `usuario_id` → ev_usuarios nulo (inscrição pela página sem Google) · `nome` text (2–120) · `email` citext · `situacao` ev_situacao_inscricao · `posicao_espera` int nulo (fora da espera) · `origem` ev_origem_inscricao · `ingresso_token_hash` text unique nulo (antes de confirmar o e-mail) · `ingresso_versao` int default 1 · `email_token_hash` text nulo (só em `pendente_email`) · `reemissao_token_hash` text unique nulo (nenhum pedido de ingresso novo em aberto; 8.6) · `reemissao_ate` timestamptz nulo (idem) · `pendente_ate` timestamptz nulo (só em `pendente_email`) · `segura_vaga` bool nulo (só em `pendente_email`: true se havia vaga; false se vai para a espera ao confirmar) · `confirmada_em` nulo · `checkin_em` nulo (não entrou) · `checkin_por` → ev_usuarios nulo · `cancelada_em` nulo · `cancelada_por` ev_cancelada_por nulo · `criado_em` · `atualizado_em` · `anonimizada_em` nulo. Único parcial (`evento_id`, `email`) onde `situacao in ('pendente_email','confirmada','lista_espera')`. Índices: (`evento_id`, `situacao`, `posicao_espera`); (`usuario_id`); (`email`).
+**`ev_inscricoes`** — `id` uuid pk · `evento_id` · `usuario_id` → ev_usuarios nulo (inscrição pela página sem Google) · `nome` text (2–120) · `email` citext · `situacao` ev_situacao_inscricao · `posicao_espera` int nulo (fora da espera) · `origem` ev_origem_inscricao · `ingresso_token_hash` text unique nulo (antes de confirmar o e-mail) · `ingresso_versao` int default 1 · `email_token_hash` text nulo (só em `pendente_email`) · `reemissao_token_hash` text unique nulo (nenhum pedido de ingresso novo em aberto; 8.6) · `reemissao_ate` timestamptz nulo (idem) · `ingresso_chat_hash` text unique nulo (o QR nunca foi mostrado no chat, ou foi gerado ingresso novo; 8.7) · `pendente_ate` timestamptz nulo (só em `pendente_email`) · `segura_vaga` bool nulo (só em `pendente_email`: true se havia vaga; false se vai para a espera ao confirmar) · `confirmada_em` nulo · `checkin_em` nulo (não entrou) · `checkin_por` → ev_usuarios nulo · `cancelada_em` nulo · `cancelada_por` ev_cancelada_por nulo · `criado_em` · `atualizado_em` · `anonimizada_em` nulo. Único parcial (`evento_id`, `email`) onde `situacao in ('pendente_email','confirmada','lista_espera')`. Índices: (`evento_id`, `situacao`, `posicao_espera`); (`usuario_id`); (`email`).
 
 **`ev_respostas`** — `inscricao_id` · `pergunta_id` · `valor` text (até 500). PK (`inscricao_id`, `pergunta_id`).
 
@@ -338,8 +338,10 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_cancelar_por_ingresso(token_hash)` | função (8.6) | Cancelar pelo link `/i`: mesma regra 11.8 do participante; promove na mesma transação |
 | `ev_fn_cancelar_inscricao(inscricao, por, usuario, trilha_origem)` | função (8.5) | Trava o evento, confere o dono (participante) ou o papel (organização) e a 11.8, cancela e **na mesma transação** promove o primeiro da espera (11.5); devolve os promovidos com o token para o servidor mandar os e-mails |
 | `ev_fn_preenche_vagas(usuario, organizacao, evento, trilha_origem)` | função (8.5) | Depois de `ev_fn_salva_evento` (que recusa capacidade abaixo das ocupadas, 11.4) aumentar a capacidade de um publicado, promove da espera até encher (11.18) |
-| `ev_fn_checkin(evento_id, token_hash \| inscricao_id, membro)` | função | `update … set checkin_em = now() where checkin_em is null and situacao = 'confirmada' returning`; se não atualizou, devolve o motivo (`ja_entrou` com hora e quem fez, `nao_confirmada`, `outro_evento`, `nao_encontrado`) |
-| `ev_fn_desfazer_checkin(inscricao_id, membro)` | função | Limpa `checkin_em` se foi há menos de 24 h |
+| `ev_fn_checkin(membro, evento_id, token_hash \| inscricao_id, origem)` | função (8.7) | `update … set checkin_em = now() where checkin_em is null and situacao = 'confirmada' returning`; se não atualizou, devolve o motivo (`ja_entrou` com hora e quem fez, `nao_confirmada`, `outro_evento`, `nao_encontrado`, `evento_indisponivel`). Aceita o hash do ingresso do e-mail ou o do chat |
+| `ev_fn_desfazer_checkin(membro, inscricao_id, origem)` | função (8.7) | Limpa `checkin_em` se foi há menos de 24 h |
+| `ev_fn_exige_porta(membro, evento_id)` | função (8.7) | Membro ativo de qualquer papel da organização do evento |
+| `ev_fn_ingresso_chat(inscricao_id)` | função (8.7) | Código do QR mostrado no chat (`ver_ingresso`): só o hash; cada pedido troca o anterior; o do e-mail continua valendo |
 | `ev_fn_cancelar_evento(evento_id, motivo, ator)` | função | Evento `cancelado`; todas as inscrições ativas `cancelada` por `evento_cancelado`; e-mail para cada uma |
 | `ev_fn_expirar_pendentes(evento)` | função (8.5) | `pendente_email` vencida vira `expirada` e promove da espera (nulo = todos); chamada pela página (8.6) antes de inscrever e pela faxina (8.10) |
 | `ev_fn_registra_trilha(...)` | função | Único jeito de gravar na trilha |
@@ -423,9 +425,9 @@ Formulário da página com Turnstile, `/confirmar/{token}`, `/i/{token}`, "Perdi
 
 ### 8.7 Ingresso no chat e check-in
 `ver_ingresso` (cartão com QR), `registrar_checkin`, `desfazer_checkin`, `/checkin/{evento}`.
-- [ ] Mesmo QR lido duas vezes: a 2ª mostra "Já entrou às HH:MM" (teste e pgTAP).
-- [ ] Dois leitores simultâneos no mesmo QR: só um registra (teste de concorrência).
-- [ ] QR de outro evento: "Ingresso de outro evento".
+- [x] Mesmo QR lido duas vezes: a 2ª mostra "Já entrou às HH:MM" (teste e pgTAP).
+- [x] Dois leitores simultâneos no mesmo QR: só um registra (teste de concorrência).
+- [x] QR de outro evento: "Ingresso de outro evento".
 - [ ] `/checkin` lê um QR na tela de outro celular em < 1 s (manual, Chrome Android e Safari iOS, prints).
 
 ### 8.8 Inscritos, exportação e mensagens

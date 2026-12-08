@@ -36,11 +36,11 @@ describe("autenticação (6.3)", () => {
 });
 
 describe("ferramentas por escopo e papel (5.1)", () => {
-  it("só participar: as do participante (8.5), nenhuma ferramenta do organizador", async () => {
+  it("só participar: as do participante (8.5, 8.7), nenhuma ferramenta do organizador", async () => {
     const n = await nomes(tParticipante);
     expect(n).toEqual([
       "abrir_formulario_cancelar_inscricao", "abrir_formulario_conexoes", "abrir_formulario_inscricao", "buscar_eventos", "minhas_inscricoes",
-      "opcoes_cancelar_inscricao", "opcoes_conexoes", "opcoes_inscricao", "quem_sou_eu", "salvar_cancelar_inscricao", "salvar_conexoes", "salvar_inscricao", "ver_evento",
+      "opcoes_cancelar_inscricao", "opcoes_conexoes", "opcoes_inscricao", "quem_sou_eu", "salvar_cancelar_inscricao", "salvar_conexoes", "salvar_inscricao", "ver_evento", "ver_ingresso",
     ]);
     const quem = dados(await callTool(tParticipante, "quem_sou_eu"));
     expect(quem).toMatchObject({ usuario: { email: participante.email }, escopos: ["participar"], organizacao: null });
@@ -89,7 +89,8 @@ describe("varredura do registro (13.2 e 13.4)", () => {
           expect(typeof tool.annotations!.readOnlyHint, tool.name).toBe("boolean");
         }
         const n = tools.map((x) => x.name);
-        if (caps === COM_UI) expect(n.some((x) => x.startsWith("registrar_"))).toBe(false);
+        // registrar_checkin é operação (classe O, 8.7), não a prévia de um formulário.
+        if (caps === COM_UI) expect(n.some((x) => x.startsWith("registrar_") && x !== "registrar_checkin")).toBe(false);
         // Sem UI, e sem dizer nada numa conexão que nunca disse: nada de formulário nem salvar_*.
         if (caps !== COM_UI) expect(n.some((x) => /^(abrir_formulario|salvar|opcoes)_/.test(x)), n.join()).toBe(false);
         // Conexões não tem prévia: sem UI, não há caminho para o modelo revogar.

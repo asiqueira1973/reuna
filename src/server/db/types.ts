@@ -94,14 +94,14 @@ isOneToOne: false
                   ]
                 },"ev_inscricoes": {
                   Row: {
-                    "anonimizada_em": string | null,"atualizado_em": string,"cancelada_em": string | null,"cancelada_por": Database["public"]['Enums']["ev_cancelada_por"] | null,"checkin_em": string | null,"checkin_por": string | null,"confirmada_em": string | null,"criado_em": string,"email": string,"email_token_hash": string | null,"evento_id": string,"id": string,"ingresso_token_hash": string | null,"ingresso_versao": number,"nome": string,"origem": Database["public"]['Enums']["ev_origem_inscricao"],"pendente_ate": string | null,"posicao_espera": number | null,"reemissao_ate": string | null,"reemissao_token_hash": string | null,"segura_vaga": boolean | null,"situacao": Database["public"]['Enums']["ev_situacao_inscricao"],"usuario_id": string | null
+                    "anonimizada_em": string | null,"atualizado_em": string,"cancelada_em": string | null,"cancelada_por": Database["public"]['Enums']["ev_cancelada_por"] | null,"checkin_em": string | null,"checkin_por": string | null,"confirmada_em": string | null,"criado_em": string,"email": string,"email_token_hash": string | null,"evento_id": string,"id": string,"ingresso_chat_hash": string | null,"ingresso_token_hash": string | null,"ingresso_versao": number,"nome": string,"origem": Database["public"]['Enums']["ev_origem_inscricao"],"pendente_ate": string | null,"posicao_espera": number | null,"reemissao_ate": string | null,"reemissao_token_hash": string | null,"segura_vaga": boolean | null,"situacao": Database["public"]['Enums']["ev_situacao_inscricao"],"usuario_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "anonimizada_em"?: string | null,"atualizado_em"?: string,"cancelada_em"?: string | null,"cancelada_por"?: Database["public"]['Enums']["ev_cancelada_por"] | null,"checkin_em"?: string | null,"checkin_por"?: string | null,"confirmada_em"?: string | null,"criado_em"?: string,"email": string,"email_token_hash"?: string | null,"evento_id": string,"id"?: string,"ingresso_token_hash"?: string | null,"ingresso_versao"?: number,"nome": string,"origem": Database["public"]['Enums']["ev_origem_inscricao"],"pendente_ate"?: string | null,"posicao_espera"?: number | null,"reemissao_ate"?: string | null,"reemissao_token_hash"?: string | null,"segura_vaga"?: boolean | null,"situacao": Database["public"]['Enums']["ev_situacao_inscricao"],"usuario_id"?: string | null
+                    "anonimizada_em"?: string | null,"atualizado_em"?: string,"cancelada_em"?: string | null,"cancelada_por"?: Database["public"]['Enums']["ev_cancelada_por"] | null,"checkin_em"?: string | null,"checkin_por"?: string | null,"confirmada_em"?: string | null,"criado_em"?: string,"email": string,"email_token_hash"?: string | null,"evento_id": string,"id"?: string,"ingresso_chat_hash"?: string | null,"ingresso_token_hash"?: string | null,"ingresso_versao"?: number,"nome": string,"origem": Database["public"]['Enums']["ev_origem_inscricao"],"pendente_ate"?: string | null,"posicao_espera"?: number | null,"reemissao_ate"?: string | null,"reemissao_token_hash"?: string | null,"segura_vaga"?: boolean | null,"situacao": Database["public"]['Enums']["ev_situacao_inscricao"],"usuario_id"?: string | null
                   }
                   Update: {
-                    "anonimizada_em"?: string | null,"atualizado_em"?: string,"cancelada_em"?: string | null,"cancelada_por"?: Database["public"]['Enums']["ev_cancelada_por"] | null,"checkin_em"?: string | null,"checkin_por"?: string | null,"confirmada_em"?: string | null,"criado_em"?: string,"email"?: string,"email_token_hash"?: string | null,"evento_id"?: string,"id"?: string,"ingresso_token_hash"?: string | null,"ingresso_versao"?: number,"nome"?: string,"origem"?: Database["public"]['Enums']["ev_origem_inscricao"],"pendente_ate"?: string | null,"posicao_espera"?: number | null,"reemissao_ate"?: string | null,"reemissao_token_hash"?: string | null,"segura_vaga"?: boolean | null,"situacao"?: Database["public"]['Enums']["ev_situacao_inscricao"],"usuario_id"?: string | null
+                    "anonimizada_em"?: string | null,"atualizado_em"?: string,"cancelada_em"?: string | null,"cancelada_por"?: Database["public"]['Enums']["ev_cancelada_por"] | null,"checkin_em"?: string | null,"checkin_por"?: string | null,"confirmada_em"?: string | null,"criado_em"?: string,"email"?: string,"email_token_hash"?: string | null,"evento_id"?: string,"id"?: string,"ingresso_chat_hash"?: string | null,"ingresso_token_hash"?: string | null,"ingresso_versao"?: number,"nome"?: string,"origem"?: Database["public"]['Enums']["ev_origem_inscricao"],"pendente_ate"?: string | null,"posicao_espera"?: number | null,"reemissao_ate"?: string | null,"reemissao_token_hash"?: string | null,"segura_vaga"?: boolean | null,"situacao"?: Database["public"]['Enums']["ev_situacao_inscricao"],"usuario_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -358,6 +358,11 @@ isOneToOne: false
               "inscricao_id": string,"token": string
             }[]
                            },
+"ev_fn_checkin":
+{ Args: { "p_evento": string,"p_inscricao": string,"p_origem": string,"p_token_hash": string,"p_usuario": string }; Returns: {
+              "checkin_em": string,"checkin_por": string,"inscricao_id": string,"nome": string,"resultado": string,"situacao": string
+            }[]
+                           },
 "ev_fn_confirmar_email":
 { Args: { "p_token_hash": string }; Returns: {
               "evento_id": string,"inscricao_id": string,"posicao": number,"resultado": string,"token": string
@@ -375,6 +380,9 @@ isOneToOne: false
 "ev_fn_cria_organizacao":
 { Args: { "p_email_contato": string,"p_limite": number,"p_nome": string,"p_slug": string,"p_usuario": string }; Returns: string
                            },
+"ev_fn_desfazer_checkin":
+{ Args: { "p_inscricao": string,"p_origem": string,"p_usuario": string }; Returns: string
+                           },
 "ev_fn_despublica_evento":
 { Args: { "p_evento": string,"p_organizacao": string,"p_origem": string,"p_usuario": string }; Returns: undefined
                            },
@@ -390,10 +398,49 @@ isOneToOne: false
 "ev_fn_exige_organizador":
 { Args: { "p_organizacao": string,"p_usuario": string }; Returns: undefined
                            },
+"ev_fn_exige_porta":
+{ Args: { "p_evento": string,"p_usuario": string }; Returns: {
+              "atualizado_em": string,
+"busca": unknown,
+"cancelado_em": string | null,
+"capacidade": number,
+"cidade": string | null,
+"criado_em": string,
+"criado_por": string,
+"descricao": string,
+"endereco": string | null,
+"fim_em": string,
+"formato": Database["public"]['Enums']["ev_formato"],
+"fuso": string,
+"id": string,
+"inicio_em": string,
+"inscricoes_abrem_em": string | null,
+"inscricoes_fecham_em": string | null,
+"link_online": string | null,
+"lista_espera_ativa": boolean,
+"local_nome": string | null,
+"motivo_cancelamento": string | null,
+"organizacao_id": string,
+"publicado_em": string | null,
+"situacao": Database["public"]['Enums']["ev_situacao_evento"],
+"slug": string,
+"titulo": string,
+"uf": string | null,
+"visibilidade": Database["public"]['Enums']["ev_visibilidade"]
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "ev_eventos"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "ev_fn_expirar_pendentes":
 { Args: { "p_evento": string }; Returns: {
               "inscricao_id": string,"token": string
             }[]
+                           },
+"ev_fn_ingresso_chat":
+{ Args: { "p_inscricao": string }; Returns: string
                            },
 "ev_fn_inscrever":
 { Args: { "p_email": string,"p_email_token_hash": string,"p_evento": string,"p_nome": string,"p_origem": string,"p_respostas": Json,"p_trilha_origem": string,"p_usuario": string }; Returns: {
