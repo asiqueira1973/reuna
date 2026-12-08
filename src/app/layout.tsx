@@ -5,6 +5,8 @@ import { NOME_PRODUTO } from "@/lib/copy";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  // Base das URLs absolutas (canônica, Open Graph): o endereço público desta instância.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3060"),
   title: NOME_PRODUTO,
   robots: { index: false, follow: false },
 };

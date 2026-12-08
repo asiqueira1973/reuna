@@ -838,7 +838,7 @@ export const COPY_SITE = {
     subtitulo: "Crie o evento, receba inscrições, mande avisos e faça o check-in conversando com o Claude, o ChatGPT ou o Grok. Quem não usa IA se inscreve por uma página simples.",
     conectar: "Conectar na sua IA",
     comoFunciona: "Como funciona",
-    assistentes: "Funciona no Claude, no ChatGPT e no Grok, no computador e no celular.",
+    assistentes: "Feito para o Claude, o ChatGPT e o Grok, no computador e no celular.",
     numeros: ["Lista de espera automática", "Ingresso com QR de uso único", "Avisos aos inscritos por e-mail", "Código aberto, licença MIT"],
     conversa: {
       topo: "Conversa com a IA",
@@ -852,7 +852,7 @@ export const COPY_SITE = {
         ["Vagas", "80, com lista de espera"],
       ] as [string, string][],
       nota: "Nada é gravado até você clicar.",
-      botao: "Criar rascunho",
+      botao: "Salvar",
       resposta: "Rascunho criado. Quando quiser, é só pedir para publicar: eu abro o formulário com o que falta conferir.",
       caixa: "Pergunte qualquer coisa",
     },
@@ -874,16 +874,16 @@ export const COPY_SITE = {
         pedido: "Como está o meetup?",
         usou: "Usou resumo_do_evento",
         titulo: "Meetup de IA — dezembro",
-        numeros: [["80", "confirmados"], ["5", "na espera"], ["2", "pendentes"], ["0", "vagas"]] as [string, string][],
+        numeros: [["78", "confirmados"], ["5", "na espera"], ["2", "pendentes"], ["0", "vagas"]] as [string, string][],
         linhas: [["Ana Souza", "confirmada"], ["Bruno Lima", "confirmada"], ["Carla Dias", "espera · 1ª"]] as [string, string][],
       },
       mensagem: {
         pedido: "Manda um lembrete aos confirmados: começa às 19h, chegue 15 minutos antes.",
         usou: "Usou abrir_formulario_mensagem",
         widget: `${NOME_PRODUTO} · Mensagem aos inscritos`,
-        campos: [["Para", "Confirmados (80)"], ["Assunto", "Amanhã, 19h: Meetup de IA"]] as [string, string][],
+        campos: [["Para", "Confirmados (78)"], ["Assunto", "Amanhã, 19h: Meetup de IA"]] as [string, string][],
         corpo: "Oi! Começamos às 19h em ponto. Chegue 15 minutos antes e tenha o QR do ingresso à mão.",
-        botao: "Enviar para 80",
+        botao: "Enviar para 78",
       },
       checkin: {
         camera: "Câmera lendo QR",
@@ -940,7 +940,7 @@ export const COPY_SITE = {
     },
     naoFaz: {
       titulo: "O que não faz (ainda)",
-      itens: ["Venda de ingressos e pagamento", "Eventos recorrentes ou com várias sessões", "Check-in sem internet", "Catálogo aberto na web: o evento nasce fora das buscas, e só entra se você marcar como público"],
+      itens: ["Venda de ingressos e pagamento", "Eventos recorrentes ou com várias sessões", "Check-in sem internet", "Vitrine de eventos na web: o evento nasce fora das buscas e só aparece nelas se você marcar como público"],
     },
     conectarSecao: {
       rotulo: "Conectar",
@@ -957,7 +957,7 @@ export const COPY_SITE = {
       itens: [
         { p: "Quanto custa?", r: `O ${NOME_PRODUTO} é gratuito e de código aberto. Ele é feito para eventos gratuitos; não vende ingressos.` },
         { p: "Preciso de um plano pago da IA?", r: "Depende do assistente. No Claude, todo plano aceita conectores, e o gratuito aceita um conector próprio. No ChatGPT e no Grok, as regras mudam por plano: veja o passo a passo." },
-        { p: "A IA pode fazer algo sem eu ver?", r: "Não. Criar, publicar, mandar mensagem e cancelar sempre abrem um formulário que você confere e confirma. Onde não há formulário, a confirmação chega por e-mail." },
+        { p: "A IA pode fazer algo sem eu ver?", r: "Criar, publicar, mandar mensagem e se inscrever abrem um formulário que você confere e confirma; onde não há formulário, a IA mostra uma prévia e só grava depois que você concorda. Cancelar evento, remover inscrito e excluir dados nunca são confirmados pela IA: sem formulário, o link de confirmação chega ao seu e-mail." },
         { p: "Quem vê os dados de quem se inscreve?", r: "Só a organização do evento: nome, e-mail e as respostas. A recepção vê só o nome. Os dados são anonimizados 12 meses depois do evento." },
         { p: "E quem não usa IA?", r: "Se inscreve pela página do evento, sem criar conta, e recebe o ingresso por e-mail como todo mundo." },
         { p: "Um robô pode lotar o meu evento?", r: "Inscrição pela IA exige uma conta Google; pela página, confirmação do e-mail e uma verificação anti-robô. Quem não confirma em 30 minutos perde a vaga." },
@@ -995,6 +995,7 @@ export const COPY_SITE = {
         { titulo: "Sem formulários no chat", paragrafos: [
           "Criar e editar (evento, inscrição, mensagem): a IA mostra uma prévia do que vai ser gravado e só grava depois que você concorda na conversa.",
           "Cancelar evento, remover inscrito, excluir a organização e excluir os seus dados: nenhuma IA confirma sozinha. Você recebe um link por e-mail e confirma no site, logado com o mesmo Google. O link vale 15 minutos.",
+          "Equipe (convidar, mudar papel, remover) e conexões só existem no formulário: para elas, use um cliente que mostre formulários, como o Claude ou o ChatGPT.",
         ] },
         { titulo: "O que o conector pode fazer", paragrafos: [
           "Participar: encontrar eventos, se inscrever, ver o ingresso e cancelar as próprias inscrições. Todo mundo que conecta tem.",
@@ -1060,7 +1061,7 @@ export const COPY_SITE = {
         ] },
         { titulo: "Os seus direitos", paragrafos: [
           "Você baixa e exclui os seus dados quando quiser: pela IA (\"baixa os meus dados\", \"exclui os meus dados\") ou pelo link do ingresso, em \"Seus dados\", com um código mandado ao seu e-mail. Excluir anonimiza todas as suas inscrições; as contagens dos eventos ficam.",
-          "Para corrigir uma inscrição ou tirar dúvidas sobre um evento, fale com a organização dele pelo e-mail de contato que aparece no ingresso.",
+          "Para corrigir uma inscrição ou tirar dúvidas sobre um evento, fale com a organização dele: responda ao e-mail do ingresso ou use o contato na página da organização.",
           contato ? `Para o resto, inclusive apagar a sua conta: ${contato}.` : `Para o resto, inclusive apagar a sua conta, fale com ${QUEM_HOSPEDA}.`,
         ] },
         { titulo: "Segurança", paragrafos: ["Acesso só pelo servidor, com login do Google e permissões por papel. Os links e QRs dos ingressos são guardados só como hash: um vazamento do banco não gera ingressos. Cookies só para a sessão de quem entra; nenhum de publicidade."] },
@@ -1091,7 +1092,7 @@ export const COPY_SITE = {
           "Inscrever pessoas sem o pedido delas, usar robôs para lotar eventos, tentar acessar dados de outra organização ou sobrecarregar o sistema.",
         ] },
         { titulo: "Fim do uso", paragrafos: [
-          "O administrador pode excluir a organização quando não houver evento publicado em andamento: ela sai do ar e os dados dos inscritos são anonimizados 30 dias depois.",
+          "O administrador pode excluir a organização quando não houver evento publicado que ainda não terminou: ela sai do ar e os dados dos inscritos são anonimizados 30 dias depois.",
           "Quem participa cancela a inscrição e exclui os próprios dados quando quiser. Quem hospeda pode suspender quem descumprir estes termos.",
         ] },
         { titulo: "Contato", paragrafos: [contato ? `Dúvidas sobre estes termos: ${contato}.` : `Dúvidas sobre estes termos: fale com ${QUEM_HOSPEDA}.`] },
