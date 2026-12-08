@@ -66,6 +66,8 @@ caso "rota do MCP chamando a função do banco" guard-decisoes.sh 2 "$P/src/app/
 caso "ferramenta do modelo excluindo organização" guard-decisoes.sh 2 "$P/src/server/mcp/decisoes.ts" 'await deleteOrganization(u, o, "web")'
 caso "ferramenta confirmando pedido D" guard-decisoes.sh 2 "$P/src/server/mcp/decisoes.ts" 'await confirmPending(token, u)'
 caso "rota de API removendo pelo banco" guard-decisoes.sh 2 "$P/src/app/api/x/route.ts" "db().rpc(\"ev_fn_remover_inscrito\", {})"
+caso "ferramenta do modelo excluindo os dados da pessoa" guard-decisoes.sh 2 "$P/src/server/mcp/privacidade.ts" 'await deleteData({ usuarioId }, "formulario")'
+caso "rota do /i com código (permitido)" guard-decisoes.sh 0 "$P/src/app/api/ingresso/[token]/dados/route.ts" 'await deleteData({ email }, "pagina")'
 caso "save.ts do formulário (permitido)" guard-decisoes.sh 0 "$P/src/server/mcp/forms/cancelar_evento/save.ts" 'await cancelEvent(id, ator)'
 caso "página /confirmar-acao (permitido)" guard-decisoes.sh 0 "$P/src/app/confirmar-acao/[token]/route.ts" 'await cancelEvent(id, ator)'
 

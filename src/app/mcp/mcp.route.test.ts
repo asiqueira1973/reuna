@@ -39,8 +39,8 @@ describe("ferramentas por escopo e papel (5.1)", () => {
   it("só participar: as do participante (8.5, 8.7), nenhuma ferramenta do organizador", async () => {
     const n = await nomes(tParticipante);
     expect(n).toEqual([
-      "abrir_formulario_cancelar_inscricao", "abrir_formulario_conexoes", "abrir_formulario_inscricao", "buscar_eventos", "minhas_inscricoes",
-      "opcoes_cancelar_inscricao", "opcoes_conexoes", "opcoes_inscricao", "quem_sou_eu", "salvar_cancelar_inscricao", "salvar_conexoes", "salvar_inscricao", "ver_evento", "ver_ingresso",
+      "abrir_formulario_cancelar_inscricao", "abrir_formulario_conexoes", "abrir_formulario_excluir_meus_dados", "abrir_formulario_inscricao", "buscar_eventos", "exportar_meus_dados", "minhas_inscricoes",
+      "opcoes_cancelar_inscricao", "opcoes_conexoes", "opcoes_excluir_meus_dados", "opcoes_inscricao", "quem_sou_eu", "salvar_cancelar_inscricao", "salvar_conexoes", "salvar_excluir_meus_dados", "salvar_inscricao", "ver_evento", "ver_ingresso",
     ]);
     const quem = dados(await callTool(tParticipante, "quem_sou_eu"));
     expect(quem).toMatchObject({ usuario: { email: participante.email }, escopos: ["participar"], organizacao: null });

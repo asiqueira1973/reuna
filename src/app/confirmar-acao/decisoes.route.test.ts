@@ -96,7 +96,9 @@ describe("nenhuma ferramenta do modelo decide (0, 13.3)", () => {
     expect(o).toContain("abrir_formulario_cancelar_evento");
     expect(o).not.toContain("abrir_formulario_excluir_organizacao");
     expect((await listTools(tRec)).map((t) => t.name).filter((n) => D.test(n))).toEqual([]);
-    expect((await listTools(tRec, SEM_UI)).map((t) => t.name)).not.toContain("pedir_confirmacao_por_email");
+    // Sem formulário, a recepção só pede excluir_meus_dados (8.10), nunca uma ação da organização.
+    const p = (await listTools(tRec, SEM_UI)).find((t) => t.name === "pedir_confirmacao_por_email") as unknown as { inputSchema: { properties: { acao: { enum: string[] } } } };
+    expect(p.inputSchema.properties.acao.enum).toEqual(["excluir_meus_dados"]);
   });
 });
 

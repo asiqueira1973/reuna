@@ -11,6 +11,7 @@ import { OAUTH_COOKIE, OAUTH_COOKIE_PATH, decodeOAuthCookie } from "@/server/aut
 import { SESSION_COOKIE, sessionCookieOptions, signSession } from "@/server/auth/session";
 import { enterUser } from "@/server/db/users";
 import { errorCode } from "@/server/error-code";
+import { alertEmailInUse } from "@/server/maintenance/daily";
 
 // Redireciona para /entrar com o código de erro e apaga o cookie do OAuth.
 function fail(req: NextRequest, code: LoginErrorCode) {
@@ -35,7 +36,10 @@ export async function GET(req: NextRequest) {
     } catch (e) {
       const c = errorCode(e);
       if (c === "usuario_suspenso") return fail(req, "suspenso");
-      if (c === "email_em_uso") return fail(req, "email_em_uso");
+      if (c === "email_em_uso") {
+        await alertEmailInUse();
+        return fail(req, "email_em_uso");
+      }
       throw e;
     }
     const res = NextResponse.redirect(new URL(saved.volta, req.url), 302);

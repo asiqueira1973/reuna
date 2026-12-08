@@ -12,11 +12,13 @@ import { formularioEvento } from "./forms/evento";
 import { formularioCancelarInscricao, formularioInscricao } from "./forms/inscricao";
 import { formularioAdicionarInscrito, formularioMensagem } from "./forms/inscritos";
 import { formularioOrganizacao } from "./forms/organizacao";
+import { formularioExcluirMeusDados } from "./forms/privacidade";
 import { formularioDespublicarEvento, formularioPublicarEvento } from "./forms/publicacao";
 import { formularioDisponivel, registrarFormulario, type DefinicaoFormulario } from "./forms/registrar";
 import { exigirAnotacoes, type ToolContext } from "./kit";
 import { registrarConsultasDeInscritos } from "./inscritos";
 import { registrarPedirConfirmacao } from "./decisoes";
+import { registrarExportarMeusDados } from "./privacidade";
 import { registrarCheckin, registrarDesfazerCheckin, registrarVerIngresso } from "./checkin";
 import { registrarBuscarEventos, registrarListarEquipe, registrarListarEventos, registrarMinhasInscricoes, registrarQuemSouEu, registrarVerEvento } from "./read";
 import { registrarRecursoDoFormulario } from "./ui";
@@ -24,7 +26,7 @@ import { registrarRecursoDoFormulario } from "./ui";
 export const SERVER_INFO = { name: NOME_PRODUTO.toLowerCase().replace(/\s+/g, "-"), version: "0.2.0" } as const;
 
 // Formulários do produto, na ordem em que aparecem no tools/list.
-export const FORMULARIOS = [formularioInscricao, formularioCancelarInscricao, formularioConexoes, formularioOrganizacao, formularioEquipe, formularioEvento, formularioPublicarEvento, formularioDespublicarEvento, formularioAdicionarInscrito, formularioMensagem, formularioCancelarEvento, formularioRemoverInscrito, formularioExcluirOrganizacao] as unknown as DefinicaoFormulario<z.ZodObject>[];
+export const FORMULARIOS = [formularioInscricao, formularioCancelarInscricao, formularioConexoes, formularioOrganizacao, formularioEquipe, formularioEvento, formularioPublicarEvento, formularioDespublicarEvento, formularioAdicionarInscrito, formularioMensagem, formularioCancelarEvento, formularioRemoverInscrito, formularioExcluirOrganizacao, formularioExcluirMeusDados] as unknown as DefinicaoFormulario<z.ZodObject>[];
 
 export function buildMcpServer(ctx: ToolContext): McpServer {
   const server = new McpServer(SERVER_INFO);
@@ -40,6 +42,7 @@ export function buildMcpServer(ctx: ToolContext): McpServer {
   registrarDesfazerCheckin(server, ctx);
   registrarConsultasDeInscritos(server, ctx);
   registrarPedirConfirmacao(server, ctx);
+  registrarExportarMeusDados(server, ctx);
   const formularios = FORMULARIOS.filter((f) => formularioDisponivel(ctx, f));
   if (ctx.ui !== "nao" && formularios.length) registrarRecursoDoFormulario(server);
   for (const f of formularios) registrarFormulario(server, ctx, f);
