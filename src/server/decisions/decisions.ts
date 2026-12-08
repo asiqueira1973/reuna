@@ -5,7 +5,7 @@
 // confere de novo o papel e a organização; aqui ficam os e-mails e o cache.
 import "server-only";
 import { db } from "@/server/db/client";
-import { enqueue } from "@/server/email/outbox";
+import { enqueue, enqueueMany } from "@/server/email/outbox";
 import { eventoCancelado, inscricaoRemovida } from "@/server/email/templates";
 import { errorCode } from "@/server/error-code";
 import { invalidar, tagEvento, tagOrganizacao } from "@/server/events/events";
@@ -38,12 +38,11 @@ export async function cancelEvent(usuarioId: string, organizacaoId: string, even
   const e = await eventWithOrg(eventoId);
   if (e) {
     const m = eventoCancelado(dadosDoEmail(e), motivo.trim());
-    for (const a of afetados) {
-      await enqueue({
-        tipo: "evento_cancelado", email: a.email, chave: `evento_cancelado:${eventoId}:${a.inscricao_id}`, assunto: m.assunto, html: m.html, texto: m.texto,
-        inscricaoId: a.inscricao_id, organizacaoId: e.organizacao_id, replyTo: e.organizacao.email_contato, fromName: e.organizacao.nome,
-      });
-    }
+    // Todos de uma vez na fila (lotes de 500): o evento já está cancelado, ninguém pode ficar de fora.
+    await enqueueMany(afetados.map((a) => ({
+      tipo: "evento_cancelado", email: a.email, chave: `evento_cancelado:${eventoId}:${a.inscricao_id}`, assunto: m.assunto, html: m.html, texto: m.texto,
+      inscricaoId: a.inscricao_id, organizacaoId: e.organizacao_id, replyTo: e.organizacao.email_contato, fromName: e.organizacao.nome,
+    })));
     invalidar(tagEvento(e.slug), tagOrganizacao(e.organizacao.slug), "sitemap");
   }
   return afetados.length;
@@ -53,18 +52,26 @@ export async function cancelEvent(usuarioId: string, organizacaoId: string, even
 // se houver) e quem sobe da espera recebe o ingresso. Recebe: quem, a organização, a inscrição, o
 // motivo opcional e a origem.
 export async function removeRegistration(usuarioId: string, organizacaoId: string, inscricaoId: string, motivo: string | null, origem: OrigemDecisao): Promise<void> {
-  const { data: antes, error: e0 } = await db().from("ev_inscricoes").select("id, email, evento_id").eq("id", inscricaoId).maybeSingle();
+  const { data: antes, error: e0 } = await db()
+    .from("ev_inscricoes")
+    .select("id, email, evento_id, situacao, ev_eventos!inner(organizacao_id)")
+    .eq("id", inscricaoId)
+    .eq("ev_eventos.organizacao_id", organizacaoId)
+    .maybeSingle();
   if (e0) throw e0;
   if (!antes) throw new CamposInvalidos([{ campo: "inscricao", codigo: "inscricao_invalida" }]);
   const { data, error } = await db().rpc("ev_fn_remover_inscrito", { p_usuario: usuarioId, p_organizacao: organizacaoId, p_inscricao: inscricaoId, p_trilha_origem: origem });
   if (error) traduz(error, "inscricao");
   const e = await eventWithOrg(antes.evento_id);
   if (e) {
-    const m = inscricaoRemovida(dadosDoEmail(e), urlEvento(e.slug), motivo?.trim() || null);
-    await enqueue({
-      tipo: "inscricao_removida", email: antes.email, chave: `inscricao_removida:${inscricaoId}`, assunto: m.assunto, html: m.html, texto: m.texto,
-      inscricaoId, organizacaoId: e.organizacao_id, replyTo: e.organizacao.email_contato, fromName: e.organizacao.nome,
-    });
+    // Pendente de e-mail nunca confirmou o endereço: não recebe aviso (como no cancelamento do evento).
+    if (antes.situacao !== "pendente_email") {
+      const m = inscricaoRemovida(dadosDoEmail(e), urlEvento(e.slug), motivo?.trim() || null);
+      await enqueue({
+        tipo: "inscricao_removida", email: antes.email, chave: `inscricao_removida:${inscricaoId}`, assunto: m.assunto, html: m.html, texto: m.texto,
+        inscricaoId, organizacaoId: e.organizacao_id, replyTo: e.organizacao.email_contato, fromName: e.organizacao.nome,
+      });
+    }
     await notifyPromoted(e, (data ?? []) as Promovido[]);
     invalidar(tagEvento(e.slug), tagOrganizacao(e.organizacao.slug));
   }

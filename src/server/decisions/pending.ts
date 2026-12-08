@@ -80,12 +80,16 @@ export type PrevisaoPedido = { resumo: string; acao: AcaoD } | { codigo: string 
 // O que a página /confirmar-acao mostra antes do clique (GET: não consome). Recebe: o token do
 // link e quem está logado. Devolve: o resumo ou o motivo de não valer.
 export async function previewPending(token: string, usuarioId: string): Promise<PrevisaoPedido> {
-  const { data, error } = await db().from("ev_acoes_pendentes").select("acao, resumo, usuario_id, expira_em, confirmada_em").eq("token_hash", hashToken(token)).maybeSingle();
+  const { data, error } = await db().from("ev_acoes_pendentes").select("acao, resumo, usuario_id, organizacao_id, expira_em, confirmada_em").eq("token_hash", hashToken(token)).maybeSingle();
   if (error) throw error;
   if (!data) return { codigo: "acao_invalida" };
   if (data.usuario_id !== usuarioId) return { codigo: "outro_usuario" };
   if (data.confirmada_em) return { codigo: "acao_usada" };
   if (new Date(data.expira_em).getTime() <= Date.now()) return { codigo: "acao_vencida" };
+  // Papel atual (13.5): quem perdeu o papel depois do pedido já vê a recusa aqui.
+  const exige = data.acao === "excluir_organizacao" ? "ev_fn_exige_administrador" : "ev_fn_exige_organizador";
+  const { error: e2 } = await db().rpc(exige, { p_usuario: usuarioId, p_organizacao: data.organizacao_id });
+  if (e2) return { codigo: errorCode(e2) || "papel_insuficiente" };
   return { resumo: data.resumo, acao: data.acao as AcaoD };
 }
 

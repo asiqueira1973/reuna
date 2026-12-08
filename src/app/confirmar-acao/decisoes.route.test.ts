@@ -131,6 +131,19 @@ describe("cancelar evento pelo formulário (11.19, 12)", () => {
     const outra = await callTool(tOrg, "salvar_cancelar_evento", { evento: ev.a.slug, motivo: "De novo", confirmacao: ev.a.slug });
     expect(dados(outra).erros).toEqual([{ campo: "evento", mensagem: ERROS.evento_nao_cancelavel }]);
   });
+  it("evento grande: as 1100 notificações entram na fila de uma vez", async () => {
+    const s = `dec-g-${sufixo}`;
+    const r = await callTool(tOrg, "salvar_evento", formularioEvento(s, "2000"));
+    const id = (dados(r).ids as string[])[0];
+    expect((await callTool(tOrg, "salvar_publicar_evento", { evento: id })).isError).toBeFalsy();
+    const N = 1100;
+    const linhas = Array.from({ length: N }, (_, k) => ({ evento_id: id, nome: `Pessoa ${k}`, email: `g${k}-${sufixo}@grande.dev`, situacao: "confirmada" as const, origem: "agente" as const }));
+    for (let k = 0; k < N; k += 500) expect((await db().from("ev_inscricoes").insert(linhas.slice(k, k + 500))).error).toBeNull();
+    const c = await callTool(tOrg, "salvar_cancelar_evento", { evento: s, motivo: "Sem local.", confirmacao: s });
+    expect(dados(c).resumo).toBe(COPY_MCP.form.cancelar_evento.resumo(N));
+    const { count } = await db().from("ev_notificacoes").select("id", { count: "exact", head: true }).like("chave_idempotencia", `evento_cancelado:${id}:%`);
+    expect(count).toBe(N);
+  });
 });
 
 describe("remover inscrito pelo formulário (11.20)", () => {
@@ -189,6 +202,19 @@ describe("sem formulário: confirmação por e-mail (13.4, 13.5)", () => {
     expect(await previewPending(token, organizadora.id)).toEqual({ codigo: "acao_vencida" });
     expect((await confirmar(token, organizadora)).location).toContain("erro=acao_vencida");
     expect((await inscricao(ev.b.id, "edu")).situacao).toBe("confirmada");
+  });
+  it("quem perdeu o papel depois do pedido vê a recusa na página e não executa", async () => {
+    const fabi = await inscricao(ev.b.id, "edu");
+    expect((await callTool(tOrg, "pedir_confirmacao_por_email", { acao: "remover_inscrito", inscricao: fabi.id }, SEM_UI)).isError).toBeFalsy();
+    const token = linkPara(organizadora.email);
+    await db().from("ev_membros").update({ papel: "recepcao" }).eq("organizacao_id", org.id).eq("usuario_id", organizadora.id);
+    try {
+      expect(await previewPending(token, organizadora.id)).toEqual({ codigo: "papel_insuficiente" });
+      expect((await confirmar(token, organizadora)).location).toContain("erro=papel_insuficiente");
+      expect((await inscricao(ev.b.id, "edu")).situacao).toBe("confirmada");
+    } finally {
+      await db().from("ev_membros").update({ papel: "organizador" }).eq("organizacao_id", org.id).eq("usuario_id", organizadora.id);
+    }
   });
   it("organizador não pede exclusão da organização", async () => {
     const r = await callTool(tOrg, "pedir_confirmacao_por_email", { acao: "excluir_organizacao" }, SEM_UI);

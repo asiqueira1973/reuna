@@ -7,7 +7,7 @@ Spec v0.2 aprovada. Implementação por épicos (seção 8), um plano em `plans/
 
 ## Comandos
 - Início de sessão na nuvem: `./scripts/sessao-nuvem.sh` (saudável: `sessao-nuvem: pronto em 4 s.`).
-- `npm run verify` (saudável: `guardrails: 37 de 37 casos ok`, `Result: PASS`, `Tests 170 passed`, `found 0 vulnerabilities`).
+- `npm run verify` (saudável: `guardrails: 39 de 39 casos ok`, `Result: PASS`, `Tests 172 passed`, `found 0 vulnerabilities`).
 - Depois de mudar o banco local: `npm run db:types` e `npm run db:schema`.
 - A API do banco devolve no máximo 1000 linhas por pedido (`max_rows`): lista sem limite pagina com `.range`; função que devolve muitas linhas devolve uma linha jsonb.
 - Hooks em `.claude/hooks/` barram strings de comando remoto mesmo dentro de texto: para escrever um arquivo que as contenha, use a ferramenta Write.

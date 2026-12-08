@@ -55,25 +55,52 @@ export function afterResponse(task: () => Promise<void>): Promise<void> | void {
   }
 }
 
+const linha = (n: NovaNotificacao) => ({
+  tipo: n.tipo,
+  email: n.email,
+  chave_idempotencia: n.chave,
+  assunto: n.assunto,
+  corpo_html: n.html,
+  corpo_texto: n.texto,
+  anexo_ics: n.ics ?? null,
+  organizacao_id: n.organizacaoId ?? null,
+  inscricao_id: n.inscricaoId ?? null,
+  reply_to: n.replyTo ?? null,
+  remetente_nome: n.fromName ?? null,
+});
+
+const LOTE_FILA = 500;
+const ENVIOS_PARALELOS = 10;
+
+// Grava muitas notificações de uma vez (cancelar evento, mensagem aos inscritos): um insert por
+// lote de 500, para que um evento com milhares de pessoas caiba no tempo da requisição e ninguém
+// fique fora da fila. Chave repetida é ignorada. O envio vem depois da resposta, 10 por vez; o que
+// não sair a tempo fica pendente na fila (a faxina do 8.10 retenta). Devolve: quantas gravou.
+export async function enqueueMany(ns: NovaNotificacao[]): Promise<number> {
+  const ids: string[] = [];
+  for (let i = 0; i < ns.length; i += LOTE_FILA) {
+    const { data, error } = await db()
+      .from("ev_notificacoes")
+      .upsert(ns.slice(i, i + LOTE_FILA).map(linha), { onConflict: "chave_idempotencia", ignoreDuplicates: true })
+      .select("id");
+    if (error) throw error;
+    ids.push(...(data ?? []).map((d) => d.id));
+  }
+  if (ids.length) {
+    await afterResponse(async () => {
+      for (let i = 0; i < ids.length; i += ENVIOS_PARALELOS) await Promise.all(ids.slice(i, i + ENVIOS_PARALELOS).map(deliver));
+    });
+  }
+  return ids.length;
+}
+
 // Grava a notificação (idempotente pela chave) e agenda o envio. Devolve: o id, ou null se a
 // chave já existia (nada é enviado de novo).
 export async function enqueue(n: NovaNotificacao): Promise<string | null> {
   const { data, error } = await db()
     .from("ev_notificacoes")
     .upsert(
-      {
-        tipo: n.tipo,
-        email: n.email,
-        chave_idempotencia: n.chave,
-        assunto: n.assunto,
-        corpo_html: n.html,
-        corpo_texto: n.texto,
-        anexo_ics: n.ics ?? null,
-        organizacao_id: n.organizacaoId ?? null,
-        inscricao_id: n.inscricaoId ?? null,
-        reply_to: n.replyTo ?? null,
-        remetente_nome: n.fromName ?? null,
-      },
+      linha(n),
       { onConflict: "chave_idempotencia", ignoreDuplicates: true },
     )
     .select("id")

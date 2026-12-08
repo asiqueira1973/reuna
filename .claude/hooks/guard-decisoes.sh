@@ -10,7 +10,7 @@ case "$path" in
   */src/server/mcp/*|*/src/app/api/*|*/src/app/mcp/*) ;;
   *) exit 0 ;;
 esac
-if echo "$content" | grep -qE 'cancelEvent|removeRegistration|deleteOrganization|ev_fn_cancelar_evento'; then
+if echo "$content" | grep -qE 'cancelEvent|removeRegistration|deleteOrganization|confirmPending|ev_fn_cancelar_evento|ev_fn_remover_inscrito|ev_fn_excluir_organizacao|ev_fn_consome_acao_pendente'; then
   echo "Bloqueado: ação de decisão (D) fora do save.ts do formulário ou de /confirmar-acao (regra 11.20). O modelo não confirma decisões; use abrir_formulario_* ou pedir_confirmacao_por_email." >&2
   exit 2
 fi
