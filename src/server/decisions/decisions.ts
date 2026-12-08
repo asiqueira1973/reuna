@@ -38,7 +38,7 @@ export async function cancelEvent(usuarioId: string, organizacaoId: string, even
   const e = await eventWithOrg(eventoId);
   if (e) {
     const m = eventoCancelado(dadosDoEmail(e), motivo.trim());
-    // Todos de uma vez na fila (lotes de 500): o evento já está cancelado, ninguém pode ficar de fora.
+    // Todos de uma vez na fila (lotes de 100): o evento já está cancelado, ninguém pode ficar de fora.
     await enqueueMany(afetados.map((a) => ({
       tipo: "evento_cancelado", email: a.email, chave: `evento_cancelado:${eventoId}:${a.inscricao_id}`, assunto: m.assunto, html: m.html, texto: m.texto,
       inscricaoId: a.inscricao_id, organizacaoId: e.organizacao_id, replyTo: e.organizacao.email_contato, fromName: e.organizacao.nome,

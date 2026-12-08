@@ -224,7 +224,7 @@ export async function sendMessage(
   const e = await eventWithOrg(eventoId);
   if (!e || !destinatarios.length) return destinatarios.length;
   const email = mensagemOrganizador(dadosDoEmail(e), m.assunto.trim(), m.corpo.trim(), urlEvento(e.slug));
-  // Todos de uma vez na fila (lotes de 500): a mensagem já foi registrada.
+  // Todos de uma vez na fila (lotes de 100): a mensagem já foi registrada.
   await enqueueMany(destinatarios.map((d) => ({
     tipo: "mensagem_organizador", email: d.email, chave: `mensagem:${r.mensagem_id}:${d.inscricao_id}`, assunto: email.assunto, html: email.html, texto: email.texto,
     inscricaoId: d.inscricao_id, organizacaoId: e.organizacao_id, replyTo: e.organizacao.email_contato, fromName: e.organizacao.nome,

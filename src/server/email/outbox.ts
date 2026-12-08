@@ -69,11 +69,11 @@ const linha = (n: NovaNotificacao) => ({
   remetente_nome: n.fromName ?? null,
 });
 
-const LOTE_FILA = 500;
+const LOTE_FILA = 100;
 const ENVIOS_PARALELOS = 10;
 
 // Grava muitas notificações de uma vez (cancelar evento, mensagem aos inscritos): um insert por
-// lote de 500, para que um evento com milhares de pessoas caiba no tempo da requisição e ninguém
+// lote de 100, para que um evento com milhares de pessoas caiba no tempo da requisição e ninguém
 // fique fora da fila. Chave repetida é ignorada. O envio vem depois da resposta, 10 por vez; o que
 // não sair a tempo fica pendente na fila (a faxina do 8.10 retenta). Devolve: quantas gravou.
 export async function enqueueMany(ns: NovaNotificacao[]): Promise<number> {
