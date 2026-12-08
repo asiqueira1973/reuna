@@ -59,8 +59,10 @@ export async function listAttendees(eventoId: string, f: FiltrosInscritos, papel
   else q = q.eq("situacao", f.situacao);
   if (f.checkin === true) q = q.not("checkin_em", "is", null);
   if (f.checkin === false) q = q.is("checkin_em", null);
-  const t = (f.texto ?? "").trim().replace(/[\\%_,()]/g, (c) => `\\${c}`);
-  if (t.length >= 2) q = recepcao ? q.ilike("nome", `%${t}%`) : q.or(`nome.ilike.%${t}%,email.ilike.%${t}%`);
+  // Curingas do ilike escapados; no "or", o valor vai entre aspas (vírgula e parêntese são da sintaxe).
+  const t = (f.texto ?? "").trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+  const aspas = (v: string) => `"${v.replace(/["\\]/g, (c) => `\\${c}`)}"`;
+  if (t.length >= 2) q = recepcao ? q.ilike("nome", `%${t}%`) : q.or(`nome.ilike.${aspas(`%${t}%`)},email.ilike.${aspas(`%${t}%`)}`);
   const inicio = (pagina - 1) * INSCRITOS_POR_PAGINA;
   const { data, error } = await q.order("criado_em").order("id").range(inicio, inicio + INSCRITOS_POR_PAGINA);
   if (error) throw error;
@@ -120,20 +122,36 @@ const dataBr = (iso: string | null, fuso: string) => {
   return `${d}/${m}/${a} ${hora}`;
 };
 
+const BLOCO = 1000;
+
+// Um bloco de até 1000 inscrições do evento (com as respostas), na ordem de chegada.
+async function blocoDeInscritos(eventoId: string, situacao: FiltroSituacao | null, inicio: number) {
+  let q = db()
+    .from("ev_inscricoes")
+    .select("id, nome, email, situacao, posicao_espera, origem, criado_em, confirmada_em, checkin_em, cancelada_em, ev_respostas(pergunta_id, valor)")
+    .eq("evento_id", eventoId)
+    .is("anonimizada_em", null);
+  if (situacao === "ativas") q = q.in("situacao", [...ATIVAS]);
+  else if (situacao) q = q.eq("situacao", situacao);
+  const { data, error } = await q.order("criado_em").order("id").range(inicio, inicio + BLOCO - 1);
+  if (error) throw error;
+  return data;
+}
+
 // CSV dos inscritos (14.1): nome inscritos-{slug}-{AAAA-MM-DD}.csv, UTF-8 com BOM, ";", datas
 // DD/MM/AAAA HH:mm no fuso do evento, uma coluna por pergunta (ativas e arquivadas que têm
 // resposta, na ordem), respeitando o filtro de situação. Devolve: nome do arquivo, conteúdo e total.
 export async function exportCsv(evento: Evento, situacao: FiltroSituacao | null): Promise<{ arquivo: string; csv: string; n: number }> {
-  let q = db()
-    .from("ev_inscricoes")
-    .select("id, nome, email, situacao, posicao_espera, origem, criado_em, confirmada_em, checkin_em, cancelada_em, ev_respostas(pergunta_id, valor)")
-    .eq("evento_id", evento.id)
-    .is("anonimizada_em", null);
-  if (situacao === "ativas") q = q.in("situacao", [...ATIVAS]);
-  else if (situacao) q = q.eq("situacao", situacao);
-  const [ins, per] = await Promise.all([q.order("criado_em").order("id").limit(10_000), db().from("ev_perguntas").select("id, texto, ordem, arquivada_em").eq("evento_id", evento.id).order("ordem")]);
-  if (ins.error) throw ins.error;
+  const per = await db().from("ev_perguntas").select("id, texto, ordem, arquivada_em").eq("evento_id", evento.id).order("ordem");
   if (per.error) throw per.error;
+  // A API do banco devolve no máximo 1000 linhas por pedido (max_rows); um evento vai até 10.000:
+  // busca em blocos de 1000 até acabar.
+  const ins = { data: [] as Awaited<ReturnType<typeof blocoDeInscritos>> };
+  for (let inicio = 0; ; inicio += BLOCO) {
+    const bloco = await blocoDeInscritos(evento.id, situacao, inicio);
+    ins.data.push(...bloco);
+    if (bloco.length < BLOCO) break;
+  }
   const usadas = new Set(ins.data.flatMap((i) => i.ev_respostas.map((r) => r.pergunta_id)));
   const perguntas = per.data.filter((p) => !p.arquivada_em || usadas.has(p.id));
   const c = COPY_CSV;
@@ -200,16 +218,19 @@ export async function sendMessage(
     if (codigo === "sem_destinatarios") throw new CamposInvalidos([{ campo: "publico", codigo }]);
     throw error;
   }
+  // Uma linha jsonb com todos os destinatários (a API corta respostas acima de 1000 linhas).
+  const r = data as unknown as { mensagem_id: string; destinatarios: { inscricao_id: string; email: string }[] | null };
+  const destinatarios = r.destinatarios ?? [];
   const e = await eventWithOrg(eventoId);
-  if (!e || !data.length) return data.length;
+  if (!e || !destinatarios.length) return destinatarios.length;
   const email = mensagemOrganizador(dadosDoEmail(e), m.assunto.trim(), m.corpo.trim(), urlEvento(e.slug));
-  for (const d of data) {
+  for (const d of destinatarios) {
     await enqueue({
-      tipo: "mensagem_organizador", email: d.email, chave: `mensagem:${d.mensagem_id}:${d.inscricao_id}`, assunto: email.assunto, html: email.html, texto: email.texto,
+      tipo: "mensagem_organizador", email: d.email, chave: `mensagem:${r.mensagem_id}:${d.inscricao_id}`, assunto: email.assunto, html: email.html, texto: email.texto,
       inscricaoId: d.inscricao_id, organizacaoId: e.organizacao_id, replyTo: e.organizacao.email_contato, fromName: e.organizacao.nome,
     });
   }
-  return data.length;
+  return destinatarios.length;
 }
 
 // Quantos receberiam a mensagem (o botão "Enviar para N", 10.2). Mesma regra do banco.

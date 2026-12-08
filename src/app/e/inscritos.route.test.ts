@@ -113,6 +113,12 @@ describe("listar e ver (5, 13.3)", () => {
     expect((espera.inscritos as unknown[]).length).toBe(2);
     const busca = dados(await callTool(tOrg, "listar_inscricoes", { evento: slug, texto: "bia-" }));
     expect((busca.inscritos as unknown[]).length).toBe(1);
+    // Vírgula, parêntese e aspas são da sintaxe do filtro: a busca não pode quebrar.
+    for (const texto of ["Silva, Ana", "Ana (Bia)", 'a"b', "100%"]) {
+      const r = await callTool(tOrg, "listar_inscricoes", { evento: slug, texto });
+      expect(r.isError).toBeFalsy();
+      expect((dados(r).inscritos as unknown[]).length).toBe(0);
+    }
   });
   it("ver_inscricao traz respostas e a trilha com quem adicionou; de outra organização não acha", async () => {
     const { data } = await db().from("ev_inscricoes").select("id").eq("evento_id", eventoId).eq("email", email("bia")).single();
@@ -157,6 +163,9 @@ describe("exportar (14.1)", () => {
     expect((await exportar(`${SITE}/api/exportacoes/${bom.token.slice(0, -2)}xx`)).res.status).toBe(410);
     const daRecepcao = emitirLinkExportacao({ usuario: rec.id, organizacao: org.id, evento: eventoId, situacao: null });
     expect((await exportar(`${SITE}/api/exportacoes/${daRecepcao.token}`)).res.status).toBe(404);
+    await db().from("ev_usuarios").update({ suspenso_em: new Date().toISOString() }).eq("id", organizadora.id);
+    expect((await exportar(`${SITE}/api/exportacoes/${bom.token}`)).res.status).toBe(404);
+    await db().from("ev_usuarios").update({ suspenso_em: null }).eq("id", organizadora.id);
   });
 });
 
@@ -179,8 +188,34 @@ describe("mensagens (11.16)", () => {
     const h = dados(await callTool(tOrg, "historico_do_evento", { evento: slug }));
     expect((h.acoes as { tipo: string }[]).filter((a) => a.tipo === "mensagem_enviada").length).toBe(5);
   });
+  it("sem formulário, a prévia diz quantas pessoas recebem", async () => {
+    const p = dados(await callTool(tOrg, "registrar_mensagem", { evento: slug, publico: "lista_espera", assunto: "X", corpo: "Y" }, SEM_UI));
+    expect(p.destinatarios).toBe(2);
+    expect(p.token_previa).toBeTruthy();
+  });
   it("ninguém no público: recusada sem gravar", async () => {
     const r = await callTool(tOrg, "salvar_mensagem", { evento: slugOutro, publico: "todos", assunto: "X", corpo: "Y" });
     expect(dados(r).erros).toEqual([{ campo: "evento", mensagem: ERROS.evento_invalido }]);
+  });
+});
+
+describe("evento grande: mais de 1000 inscritos (a API corta em 1000 linhas)", () => {
+  it("CSV traz todos e a mensagem vai para todos", { timeout: 120_000 }, async () => {
+    const s = `grande-${sufixo}`;
+    const r = await callTool(tOrg, "salvar_evento", { ...formularioEvento(s), capacidade: "2000", perguntas: [] });
+    const id = (dados(r).ids as string[])[0];
+    expect((await callTool(tOrg, "salvar_publicar_evento", { evento: id })).isError).toBeFalsy();
+    const N = 1100;
+    const linhas = Array.from({ length: N }, (_, k) => ({ evento_id: id, nome: `Pessoa ${k}`, email: `p${k}-${sufixo}@grande.dev`, situacao: "confirmada" as const, origem: "agente" as const }));
+    for (let k = 0; k < N; k += 500) expect((await db().from("ev_inscricoes").insert(linhas.slice(k, k + 500))).error).toBeNull();
+    const ex = dados(await callTool(tOrg, "exportar_inscricoes", { evento: s }));
+    const { texto } = await exportar(String(ex.url));
+    expect(texto.trimEnd().split("\r\n").length).toBe(N + 1);
+    const m = await callTool(tOrg, "salvar_mensagem", { evento: s, publico: "confirmados", assunto: "Todos", corpo: "Oi." });
+    expect(dados(m).resumo).toBe(COPY_MCP.form.mensagem.resumo(N));
+    const { data: msg } = await db().from("ev_mensagens").select("id, total_destinatarios").eq("evento_id", id).single();
+    expect(msg?.total_destinatarios).toBe(N);
+    const { count } = await db().from("ev_notificacoes").select("id", { count: "exact", head: true }).like("chave_idempotencia", `mensagem:${msg!.id}:%`);
+    expect(count).toBe(N);
   });
 });

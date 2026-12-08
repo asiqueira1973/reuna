@@ -514,9 +514,7 @@ isOneToOne: false
             }[]
                            },
 "ev_fn_registra_mensagem":
-{ Args: { "p_assunto": string,"p_corpo": string,"p_evento": string,"p_organizacao": string,"p_publico": string,"p_trilha_origem": string,"p_usuario": string }; Returns: {
-              "email": string,"inscricao_id": string,"mensagem_id": string
-            }[]
+{ Args: { "p_assunto": string,"p_corpo": string,"p_evento": string,"p_organizacao": string,"p_publico": string,"p_trilha_origem": string,"p_usuario": string }; Returns: Json
                            },
 "ev_fn_registra_trilha":
 { Args: { "p_ator_tipo": string,"p_ator_usuario": string,"p_dados"?: Json,"p_evento": string,"p_inscricao": string,"p_organizacao": string,"p_origem": string,"p_tipo": string }; Returns: number

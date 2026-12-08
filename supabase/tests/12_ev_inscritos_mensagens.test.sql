@@ -49,8 +49,9 @@ select throws_ok(format('select * from public.ev_fn_inscrever(%L, null, %L, %L, 
 
 -- mensagens (11.16)
 create function pg_temp.msg(p_publico text) returns setof uuid language sql as $$
-  select inscricao_id from public.ev_fn_registra_mensagem((select v from t where k = 'adm'), (select v from t where k = 'org'), (select v from t where k = 'ev'),
-    p_publico, 'Aviso', 'Chegue cedo.', 'formulario') $$;
+  select (d ->> 'inscricao_id')::uuid
+    from pg_catalog.jsonb_array_elements(public.ev_fn_registra_mensagem((select v from t where k = 'adm'), (select v from t where k = 'org'), (select v from t where k = 'ev'),
+    p_publico, 'Aviso', 'Chegue cedo.', 'formulario') -> 'destinatarios') as d $$;
 select is((select count(*)::int from pg_temp.msg('todos')), 2, 'todos: confirmada e espera');
 select is((select count(*)::int from pg_temp.msg('lista_espera')), 1, 'só a espera');
 select throws_ok($$select pg_temp.msg('presentes')$$, 'P0001', 'sem_destinatarios', 'ninguém fez check-in ainda');

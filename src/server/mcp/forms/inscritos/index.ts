@@ -155,4 +155,9 @@ export const formularioMensagem: DefinicaoFormulario<typeof schemaMensagem> = {
     return { ok: true, ids: [e.id], resumo: m.resumo(total) };
   },
   previa: true,
+  // Sem formulário, a prévia diz quantas pessoas recebem (o "Enviar para N" do formulário, 10.2).
+  async previaExtra(d, ctx) {
+    const e = await eventoDaEquipe(ctx.organizacao!.id, d.evento, ctx.papel);
+    return { destinatarios: await countAudience(e.id, d.publico) };
+  },
 };

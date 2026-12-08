@@ -1210,11 +1210,10 @@ end $$;
 ALTER FUNCTION "public"."ev_fn_reemite_ingresso"("p_token_hash" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."ev_fn_registra_mensagem"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_publico" "text", "p_assunto" "text", "p_corpo" "text", "p_trilha_origem" "text") RETURNS TABLE("mensagem_id" "uuid", "inscricao_id" "uuid", "email" "text")
+CREATE OR REPLACE FUNCTION "public"."ev_fn_registra_mensagem"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_publico" "text", "p_assunto" "text", "p_corpo" "text", "p_trilha_origem" "text") RETURNS "jsonb"
     LANGUAGE "plpgsql"
     SET "search_path" TO ''
     AS $$
-#variable_conflict use_column
 declare
   v_e public.ev_eventos;
   v_id uuid;
@@ -1259,7 +1258,9 @@ begin
   perform public.ev_fn_registra_trilha(p_organizacao, p_evento, null, 'mensagem_enviada',
     case p_trilha_origem when 'mcp' then 'agente' else 'usuario' end, p_usuario, p_trilha_origem,
     pg_catalog.jsonb_build_object('mensagem_id', v_id, 'publico', p_publico, 'total', v_total));
-  return query select v_id, x.i, x.e from unnest(v_ids, v_emails) as x(i, e);
+  return pg_catalog.jsonb_build_object('mensagem_id', v_id, 'destinatarios',
+    (select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('inscricao_id', x.i, 'email', x.e) order by x.n)
+       from unnest(v_ids, v_emails) with ordinality as x(i, e, n)));
 end $$;
 
 
