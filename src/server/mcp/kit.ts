@@ -64,7 +64,7 @@ type Config = { title?: string; annotations?: Record<string, unknown> } & Record
 // Operações diretas do agente (classe O, 11.19): gravam sem formulário, então são escrita.
 // Entram com o check-in (8.7). O nome registrar_checkin vem da spec (13.3); não é a prévia de um
 // formulário (registrar_<acao>).
-export const OPERACOES = new Set<string>(["registrar_checkin", "desfazer_checkin"]);
+export const OPERACOES = new Set<string>(["registrar_checkin", "desfazer_checkin", "pedir_confirmacao_por_email"]);
 
 // Todo registro de ferramenta ganha título e dicas: leitura (consultas, opções e
 // abrir_formulario_*, que não gravam) ou escrita (salvar_*, registrar_* e as operações da classe

@@ -8,7 +8,33 @@ export type Database = {
   
   "public": {
           Tables: {
-            "ev_convites": {
+            "ev_acoes_pendentes": {
+                  Row: {
+                    "acao": string,"confirmada_em": string | null,"criado_em": string,"expira_em": string,"id": string,"organizacao_id": string,"parametros": NonNullable<Json>,"resumo": string,"token_hash": string,"usuario_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "acao": string,"confirmada_em"?: string | null,"criado_em"?: string,"expira_em": string,"id"?: string,"organizacao_id": string,"parametros"?: NonNullable<Json>,"resumo": string,"token_hash": string,"usuario_id": string
+                  }
+                  Update: {
+                    "acao"?: string,"confirmada_em"?: string | null,"criado_em"?: string,"expira_em"?: string,"id"?: string,"organizacao_id"?: string,"parametros"?: NonNullable<Json>,"resumo"?: string,"token_hash"?: string,"usuario_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ev_acoes_pendentes_organizacao_id_fkey"
+      columns: ["organizacao_id"]
+isOneToOne: false
+      referencedRelation: "ev_organizacoes"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ev_acoes_pendentes_usuario_id_fkey"
+      columns: ["usuario_id"]
+isOneToOne: false
+      referencedRelation: "ev_usuarios"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ev_convites": {
                   Row: {
                     "aceito_em": string | null,"cancelado_em": string | null,"convidado_por": string,"criado_em": string,"email": string,"expira_em": string,"id": string,"organizacao_id": string,"papel": Database["public"]['Enums']["ev_papel"],"token_hash": string
                   }
@@ -379,6 +405,9 @@ isOneToOne: false
 "ev_fn_cancela_convite":
 { Args: { "p_convite": string,"p_organizacao": string,"p_usuario": string }; Returns: undefined
                            },
+"ev_fn_cancelar_evento":
+{ Args: { "p_evento": string,"p_motivo": string,"p_organizacao": string,"p_trilha_origem": string,"p_usuario": string }; Returns: Json
+                           },
 "ev_fn_cancelar_inscricao":
 { Args: { "p_inscricao": string,"p_por": string,"p_trilha_origem": string,"p_usuario": string }; Returns: {
               "inscricao_id": string,"token": string
@@ -399,11 +428,19 @@ isOneToOne: false
               "evento_id": string,"inscricao_id": string,"posicao": number,"resultado": string,"token": string
             }[]
                            },
+"ev_fn_consome_acao_pendente":
+{ Args: { "p_token_hash": string,"p_usuario": string }; Returns: {
+              "acao": string,"organizacao_id": string,"parametros": Json
+            }[]
+                           },
 "ev_fn_conta_limite":
 { Args: { "p_acao": string,"p_chave": string,"p_janela_s": number,"p_max": number }; Returns: boolean
                            },
 "ev_fn_convida_membro":
 { Args: { "p_email": string,"p_max_pendentes": number,"p_organizacao": string,"p_papel": Database["public"]['Enums']["ev_papel"],"p_token_hash": string,"p_usuario": string,"p_validade_s": number }; Returns: string
+                           },
+"ev_fn_cria_acao_pendente":
+{ Args: { "p_acao": string,"p_organizacao": string,"p_parametros": Json,"p_resumo": string,"p_token_hash": string,"p_usuario": string }; Returns: string
                            },
 "ev_fn_cria_codigo_oauth":
 { Args: { "p_cliente": string,"p_code_challenge": string,"p_codigo_hash": string,"p_escopos": (string)[],"p_organizacao": string,"p_redirect_uri": string,"p_usuario": string,"p_validade_s": number }; Returns: undefined
@@ -422,6 +459,9 @@ isOneToOne: false
                            },
 "ev_fn_entra_usuario":
 { Args: { "p_email": string,"p_google_sub": string,"p_nome": string }; Returns: Json
+                           },
+"ev_fn_excluir_organizacao":
+{ Args: { "p_organizacao": string,"p_trilha_origem": string,"p_usuario": string }; Returns: undefined
                            },
 "ev_fn_exige_administrador":
 { Args: { "p_organizacao": string,"p_usuario": string }; Returns: undefined
@@ -524,6 +564,11 @@ isOneToOne: false
                            },
 "ev_fn_remove_membro":
 { Args: { "p_membro": string,"p_organizacao": string,"p_usuario": string }; Returns: undefined
+                           },
+"ev_fn_remover_inscrito":
+{ Args: { "p_inscricao": string,"p_organizacao": string,"p_trilha_origem": string,"p_usuario": string }; Returns: {
+              "inscricao_id": string,"token": string
+            }[]
                            },
 "ev_fn_resumo_eventos":
 { Args: { "p_organizacao": string }; Returns: {

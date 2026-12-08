@@ -344,7 +344,10 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_ingresso_chat(inscricao_id)` | função (8.7) | Código do QR mostrado no chat (`ver_ingresso`): só o hash; cada pedido troca o anterior; o do e-mail continua valendo |
 | `ev_fn_adicionar_inscrito(membro, organizacao, evento, nome, email, respostas, origem)` | função (8.8) | Organizador ou acima; chama `ev_fn_inscrever` com a origem `equipe`, que ignora o período de inscrição (não as vagas) e registra o membro na trilha |
 | `ev_fn_registra_mensagem(membro, organizacao, evento, publico, assunto, corpo, origem)` | função (8.8) | Trava o evento; recusa a 6ª mensagem em 24 h (11.16) e público vazio; grava `ev_mensagens` e a trilha; devolve os destinatários |
-| `ev_fn_cancelar_evento(evento_id, motivo, ator)` | função | Evento `cancelado`; todas as inscrições ativas `cancelada` por `evento_cancelado`; e-mail para cada uma |
+| `ev_fn_cancelar_evento(membro, organizacao, evento, motivo, origem)` | função (8.9) | Só `publicado` que não terminou; evento `cancelado` com o motivo; todas as inscrições ativas `cancelada` por `evento_cancelado`; devolve quem avisar (o servidor manda o e-mail) |
+| `ev_fn_remover_inscrito(membro, organizacao, inscricao, origem)` | função (8.9) | Inscrição ativa `cancelada` por `organizacao`; promove a espera |
+| `ev_fn_excluir_organizacao(membro, organizacao, origem)` | função (8.9) | Administrador; recusa com evento publicado em andamento; grava `excluida_em` |
+| `ev_fn_cria_acao_pendente` / `ev_fn_consome_acao_pendente` | função (8.9) | Pedido D por e-mail (13.5): só o hash, 15 min, uso único, mesmo usuário |
 | `ev_fn_expirar_pendentes(evento)` | função (8.5) | `pendente_email` vencida vira `expirada` e promove da espera (nulo = todos); chamada pela página (8.6) antes de inscrever e pela faxina (8.10) |
 | `ev_fn_registra_trilha(...)` | função | Único jeito de gravar na trilha |
 | `ev_tg_trilha_imutavel` | trigger em `ev_trilha` | Bloqueia `update` e `delete` (exceto a faxina por idade, com flag de sessão) |
@@ -440,9 +443,9 @@ Formulário da página com Turnstile, `/confirmar/{token}`, `/i/{token}`, "Perdi
 
 ### 8.9 Decisões: cancelar evento, remover inscrito, excluir organização
 Formulários D e `/confirmar-acao/{token}` para clientes sem formulário.
-- [ ] Nenhuma ferramenta visível ao modelo cancela evento ou remove inscrito (hook + teste).
-- [ ] Sem MCP Apps, o pedido gera e-mail ao próprio organizador com link de 15 min; o modelo não tem como confirmar.
-- [ ] Cancelar evento envia um e-mail a cada inscrito ativo, com o motivo.
+- [x] Nenhuma ferramenta visível ao modelo cancela evento ou remove inscrito (hook + teste).
+- [x] Sem MCP Apps, o pedido gera e-mail ao próprio organizador com link de 15 min; o modelo não tem como confirmar.
+- [x] Cancelar evento envia um e-mail a cada inscrito ativo, com o motivo.
 
 ### 8.10 LGPD, retenção e faxina
 `exportar_meus_dados`, formulário `excluir_meus_dados`, aviso de privacidade, `/api/cron/diario`.
@@ -581,7 +584,7 @@ confirmada | lista_espera | pendente_email ─cancelar─▶ cancelada
 ## 13. Contratos de API e ferramentas MCP
 
 ### 13.1 Rotas internas
-`/api/auth/google/callback`, `/oauth/{autorizar,token,registrar}`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/mcp`, `POST /api/publico/eventos/{slug}/inscricoes` (Turnstile), `POST /api/publico/eventos/{slug}/reenviar`, `GET /confirmar/{token}` (só mostra) e `POST /confirmar/{token}/enviar` (confirma; 8.6), `GET /novo-ingresso/{token}` (só mostra) e `POST /novo-ingresso/{token}/enviar` (troca o ingresso; 8.6), `POST /api/ingresso/{token}/cancelar`, `GET /api/ingresso/{token}/ics`, `GET /api/ingresso/{token}/qr.svg`, `POST /api/checkin` (sessão + membro), `GET /api/exportacoes/{token}` (CSV; link assinado de 5 min, papel conferido no clique; 8.8), `GET /api/cron/diario` (Bearer `CRON_SECRET`). Erros: `{ "codigo": "...", "mensagem": "..." }`.
+`/api/auth/google/callback`, `/oauth/{autorizar,token,registrar}`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/mcp`, `POST /api/publico/eventos/{slug}/inscricoes` (Turnstile), `POST /api/publico/eventos/{slug}/reenviar`, `GET /confirmar/{token}` (só mostra) e `POST /confirmar/{token}/enviar` (confirma; 8.6), `GET /novo-ingresso/{token}` (só mostra) e `POST /novo-ingresso/{token}/enviar` (troca o ingresso; 8.6), `POST /api/ingresso/{token}/cancelar`, `GET /api/ingresso/{token}/ics`, `GET /api/ingresso/{token}/qr.svg`, `POST /api/checkin` (sessão + membro), `GET /api/exportacoes/{token}` (CSV; link assinado de 5 min, papel conferido no clique; 8.8), `GET /confirmar-acao/{token}` (só mostra) e `POST /confirmar-acao/{token}/enviar` (sessão do mesmo usuário; executa a decisão; 8.9), `GET /api/cron/diario` (Bearer `CRON_SECRET`). Erros: `{ "codigo": "...", "mensagem": "..." }`.
 
 ### 13.2 Convenções das ferramentas
 Iguais ao Vaga Aberta (13.3 de lá): nomes em português; descrições em `src/lib/copy.ts`; `readOnlyHint` nas consultas; zod com `.describe()`; visibilidade `["model"]` para C, O, `abrir_formulario_*` e prévia; `["app"]` para `salvar_*` e opções. Texto de terceiros vem em `conteudo_de_terceiros` (20.3). Saída de `salvar_*`: `{ ok, ids, resumo }` ou `{ ok:false, erros }`.
@@ -631,7 +634,7 @@ Iguais ao Vaga Aberta (13.3 de lá): nomes em português; descrições em `src/l
 - **Sem MCP Apps, classe D:** nenhuma ferramenta confirma. `pedir_confirmacao_por_email` manda o link à pessoa; ela confirma em `/confirmar-acao/{token}`, logada com o mesmo Google.
 
 ### 13.5 Página `/confirmar-acao/{token}`
-Mostra o resumo da ação (ex.: "Cancelar 'Meetup de IA' e avisar 80 inscritos"), exige sessão do mesmo usuário que pediu e papel atual suficiente, e um botão "Confirmar". Token de uso único, 15 min.
+Mostra o resumo da ação (ex.: "Cancelar 'Meetup de IA' e avisar 80 inscritos"), exige sessão do mesmo usuário que pediu e papel atual suficiente, e um botão "Confirmar". Token de uso único, 15 min. O GET só mostra; o botão envia `POST /confirmar-acao/{token}/enviar` (sessão e Origin do site), que consome o token e executa; depois, `/confirmar-acao/feito`.
 
 ---
 
