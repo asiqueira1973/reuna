@@ -108,3 +108,17 @@ export function eventoAlterado(e: EventoDoEmail, urlEvento: string) {
   const c = COPY_EMAIL.eventoAlterado;
   return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.titulo)], { texto: COPY_EMAIL.botaoEvento, url: urlEvento }, [c.depois]);
 }
+
+// Mensagem do organizador aos inscritos (11.16). Recebe: o evento, assunto e corpo escritos pela
+// organização (texto de terceiros, escapado) e o link da página do evento. O rodapé diz o motivo do
+// e-mail e como cancelar (pela página do evento: o banco não tem o link do ingresso).
+export function mensagemOrganizador(e: EventoDoEmail, assunto: string, corpo: string, urlEvento: string) {
+  const c = COPY_EMAIL.mensagem;
+  const paragrafos = corpo.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+  const rodape = c.rodape(e.organizacao, e.titulo);
+  return {
+    assunto,
+    html: layout(assunto, paragrafos, { texto: COPY_EMAIL.botaoEvento, url: urlEvento }, [c.cancelar], rodape),
+    texto: [...paragrafos, `${COPY_EMAIL.botaoEvento}: ${urlEvento}`, c.cancelar, rodape].join("\n\n"),
+  };
+}

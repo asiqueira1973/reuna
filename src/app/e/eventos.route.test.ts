@@ -39,8 +39,8 @@ describe("ferramentas por papel (5)", () => {
     for (const f of ["abrir_formulario_evento", "abrir_formulario_publicar_evento", "abrir_formulario_despublicar_evento", "listar_eventos"]) expect(n).toContain(f);
     const r = (await listTools(tRec)).map((t) => t.name);
     expect(r).toContain("listar_eventos");
-    // ver_evento é do participante (8.5); nenhuma do organizador além de listar_eventos.
-    expect(r.some((x) => /evento$/.test(x) && x !== "listar_eventos" && x !== "ver_evento")).toBe(false);
+    // ver_evento é do participante (8.5); resumo_do_evento é da recepção (8.8); nenhuma outra de evento.
+    expect(r.some((x) => /evento$/.test(x) && !["listar_eventos", "ver_evento", "resumo_do_evento"].includes(x))).toBe(false);
     const semUi = (await listTools(tOrg, SEM_UI)).map((t) => t.name);
     for (const f of ["registrar_evento", "registrar_publicar_evento", "registrar_despublicar_evento"]) expect(semUi).toContain(f);
   });

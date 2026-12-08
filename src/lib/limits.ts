@@ -101,3 +101,9 @@ export const LINK_ONLINE_ANTES_MS = 60 * 60 * 1000; // link da transmissão apar
 export const EMAIL_MAX = 254;
 export const QR_PREFIXO = "EV1:"; // conteúdo do QR: EV1:{token} e nada mais (11.11)
 export const TURNSTILE_TIMEOUT_MS = 5_000;
+
+// Inscritos, exportação e mensagens (8.8; 11.16, 14.1).
+export const INSCRITOS_POR_PAGINA = 50;
+export const EXPORTACAO_SEGUNDOS = 300; // link do CSV: 5 min
+export const MENSAGEM_ASSUNTO_MAX = 120;
+export const MENSAGEM_CORPO_MAX = 5000;

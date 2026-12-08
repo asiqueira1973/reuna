@@ -3,11 +3,11 @@
 Leia `docs/briefing.md` antes de qualquer coisa. Quando existir, `spec.md` passa a ser a fonte única de verdade.
 
 ## Etapa atual
-Spec v0.2 aprovada. Implementação por épicos (seção 8), um plano em `plans/` por épico, `verifier` ao fim de cada um. 8.0 e 8.1 feitos (migration `ev_fundacao` aplicada no Producao 01 em 07/12/2026). 8.2 feito (migrations `ev_conector` e `ev_conector_ui` aplicadas no Producao 01 em 07/12/2026). 8.3 feito (migration `ev_equipe` aplicada no Producao 01 em 07/12/2026). 8.4 feito (migrations `ev_eventos` e `ev_evento_completo` aplicadas no Producao 01 em 07/12/2026). 8.5 feito (migrations `ev_inscricoes_fn` e `ev_inscricoes_fila` aplicadas no Producao 01 em 07/12/2026). 8.6 feito (migrations `ev_inscricoes_pagina` e `ev_inscricoes_reemissao` aplicadas no Producao 01 em 07/12/2026). Em andamento: 8.7.
+Spec v0.2 aprovada. Implementação por épicos (seção 8), um plano em `plans/` por épico, `verifier` ao fim de cada um. 8.0 e 8.1 feitos (migration `ev_fundacao` aplicada no Producao 01 em 07/12/2026). 8.2 feito (migrations `ev_conector` e `ev_conector_ui` aplicadas no Producao 01 em 07/12/2026). 8.3 feito (migration `ev_equipe` aplicada no Producao 01 em 07/12/2026). 8.4 feito (migrations `ev_eventos` e `ev_evento_completo` aplicadas no Producao 01 em 07/12/2026). 8.5 feito (migrations `ev_inscricoes_fn` e `ev_inscricoes_fila` aplicadas no Producao 01 em 07/12/2026). 8.6 feito (migrations `ev_inscricoes_pagina` e `ev_inscricoes_reemissao` aplicadas no Producao 01 em 07/12/2026). 8.7 feito (migration `ev_checkin` aplicada no Producao 01 em 08/12/2026). Em andamento: 8.8.
 
 ## Comandos
 - Início de sessão na nuvem: `./scripts/sessao-nuvem.sh` (saudável: `sessao-nuvem: pronto em 4 s.`).
-- `npm run verify` (saudável: `guardrails: 36 de 36 casos ok`, `Result: PASS`, `Tests 146 passed`, `found 0 vulnerabilities`).
+- `npm run verify` (saudável: `guardrails: 36 de 36 casos ok`, `Result: PASS`, `Tests 156 passed`, `found 0 vulnerabilities`).
 - Depois de mudar o banco local: `npm run db:types` e `npm run db:schema`.
 - Hooks em `.claude/hooks/` barram strings de comando remoto mesmo dentro de texto: para escrever um arquivo que as contenha, use a ferramenta Write.
 

@@ -342,6 +342,8 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_desfazer_checkin(membro, inscricao_id, origem)` | função (8.7) | Limpa `checkin_em` se foi há menos de 24 h |
 | `ev_fn_exige_porta(membro, evento_id)` | função (8.7) | Membro ativo de qualquer papel da organização do evento |
 | `ev_fn_ingresso_chat(inscricao_id)` | função (8.7) | Código do QR mostrado no chat (`ver_ingresso`): só o hash; cada pedido troca o anterior; o do e-mail continua valendo |
+| `ev_fn_adicionar_inscrito(membro, organizacao, evento, nome, email, respostas, origem)` | função (8.8) | Organizador ou acima; chama `ev_fn_inscrever` com a origem `equipe`, que ignora o período de inscrição (não as vagas) e registra o membro na trilha |
+| `ev_fn_registra_mensagem(membro, organizacao, evento, publico, assunto, corpo, origem)` | função (8.8) | Trava o evento; recusa a 6ª mensagem em 24 h (11.16) e público vazio; grava `ev_mensagens` e a trilha; devolve os destinatários |
 | `ev_fn_cancelar_evento(evento_id, motivo, ator)` | função | Evento `cancelado`; todas as inscrições ativas `cancelada` por `evento_cancelado`; e-mail para cada uma |
 | `ev_fn_expirar_pendentes(evento)` | função (8.5) | `pendente_email` vencida vira `expirada` e promove da espera (nulo = todos); chamada pela página (8.6) antes de inscrever e pela faxina (8.10) |
 | `ev_fn_registra_trilha(...)` | função | Único jeito de gravar na trilha |
@@ -432,9 +434,9 @@ Formulário da página com Turnstile, `/confirmar/{token}`, `/i/{token}`, "Perdi
 
 ### 8.8 Inscritos, exportação e mensagens
 `listar_inscricoes`, `ver_inscricao`, `exportar_inscricoes`, formulários `adicionar_inscrito` e `mensagem`.
-- [ ] CSV com as colunas da 14.1, UTF-8 com BOM, link de 5 min.
-- [ ] Recepção vê só nome, situação e check-in.
-- [ ] 6ª mensagem do dia no mesmo evento é recusada (11.16).
+- [x] CSV com as colunas da 14.1, UTF-8 com BOM, link de 5 min.
+- [x] Recepção vê só nome, situação e check-in.
+- [x] 6ª mensagem do dia no mesmo evento é recusada (11.16).
 
 ### 8.9 Decisões: cancelar evento, remover inscrito, excluir organização
 Formulários D e `/confirmar-acao/{token}` para clientes sem formulário.
@@ -579,7 +581,7 @@ confirmada | lista_espera | pendente_email ─cancelar─▶ cancelada
 ## 13. Contratos de API e ferramentas MCP
 
 ### 13.1 Rotas internas
-`/api/auth/google/callback`, `/oauth/{autorizar,token,registrar}`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/mcp`, `POST /api/publico/eventos/{slug}/inscricoes` (Turnstile), `POST /api/publico/eventos/{slug}/reenviar`, `GET /confirmar/{token}` (só mostra) e `POST /confirmar/{token}/enviar` (confirma; 8.6), `GET /novo-ingresso/{token}` (só mostra) e `POST /novo-ingresso/{token}/enviar` (troca o ingresso; 8.6), `POST /api/ingresso/{token}/cancelar`, `GET /api/ingresso/{token}/ics`, `GET /api/ingresso/{token}/qr.svg`, `POST /api/checkin` (sessão + membro), `GET /api/cron/diario` (Bearer `CRON_SECRET`). Erros: `{ "codigo": "...", "mensagem": "..." }`.
+`/api/auth/google/callback`, `/oauth/{autorizar,token,registrar}`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/mcp`, `POST /api/publico/eventos/{slug}/inscricoes` (Turnstile), `POST /api/publico/eventos/{slug}/reenviar`, `GET /confirmar/{token}` (só mostra) e `POST /confirmar/{token}/enviar` (confirma; 8.6), `GET /novo-ingresso/{token}` (só mostra) e `POST /novo-ingresso/{token}/enviar` (troca o ingresso; 8.6), `POST /api/ingresso/{token}/cancelar`, `GET /api/ingresso/{token}/ics`, `GET /api/ingresso/{token}/qr.svg`, `POST /api/checkin` (sessão + membro), `GET /api/exportacoes/{token}` (CSV; link assinado de 5 min, papel conferido no clique; 8.8), `GET /api/cron/diario` (Bearer `CRON_SECRET`). Erros: `{ "codigo": "...", "mensagem": "..." }`.
 
 ### 13.2 Convenções das ferramentas
 Iguais ao Vaga Aberta (13.3 de lá): nomes em português; descrições em `src/lib/copy.ts`; `readOnlyHint` nas consultas; zod com `.describe()`; visibilidade `["model"]` para C, O, `abrir_formulario_*` e prévia; `["app"]` para `salvar_*` e opções. Texto de terceiros vem em `conteudo_de_terceiros` (20.3). Saída de `salvar_*`: `{ ok, ids, resumo }` ou `{ ok:false, erros }`.

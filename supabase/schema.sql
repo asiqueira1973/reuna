@@ -64,6 +64,18 @@ CREATE TYPE "public"."ev_papel" AS ENUM (
 ALTER TYPE "public"."ev_papel" OWNER TO "postgres";
 
 
+CREATE TYPE "public"."ev_publico_mensagem" AS ENUM (
+    'todos',
+    'confirmados',
+    'lista_espera',
+    'presentes',
+    'ausentes'
+);
+
+
+ALTER TYPE "public"."ev_publico_mensagem" OWNER TO "postgres";
+
+
 CREATE TYPE "public"."ev_situacao_evento" AS ENUM (
     'rascunho',
     'publicado',
@@ -163,6 +175,24 @@ end $$;
 
 
 ALTER FUNCTION "public"."ev_fn_aceita_convite"("p_usuario" "uuid", "p_token_hash" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_adicionar_inscrito"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_nome" "text", "p_email" "text", "p_respostas" "jsonb", "p_trilha_origem" "text") RETURNS TABLE("inscricao_id" "uuid", "situacao" "text", "posicao" integer, "token" "text", "nova" boolean)
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  perform public.ev_fn_exige_organizador(p_usuario, p_organizacao);
+  if not exists (select 1 from public.ev_eventos e where e.id = p_evento and e.organizacao_id = p_organizacao) then
+    raise exception 'nao_encontrado' using errcode = 'P0001';
+  end if;
+  perform pg_catalog.set_config('ev.ator', p_usuario::text, true);
+  return query select * from public.ev_fn_inscrever(p_evento, null, p_nome, p_email, 'equipe', p_respostas, null, p_trilha_origem);
+  perform pg_catalog.set_config('ev.ator', '', true);
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_adicionar_inscrito"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_nome" "text", "p_email" "text", "p_respostas" "jsonb", "p_trilha_origem" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_fn_cancela_convite"("p_usuario" "uuid", "p_organizacao" "uuid", "p_convite" "uuid") RETURNS "void"
@@ -858,9 +888,13 @@ declare
   v_hash text;
   v_id uuid;
   v_ator text;
+  v_ator_usuario uuid;
 begin
   if p_origem not in ('agente', 'pagina', 'equipe') or p_trilha_origem not in ('mcp', 'formulario', 'pagina') then
     raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  if p_origem = 'equipe' and coalesce(pg_catalog.current_setting('ev.ator', true), '') = '' then
+    raise exception 'invalid_request' using errcode = 'P0001'; -- só por ev_fn_adicionar_inscrito
   end if;
   select * into v_e from public.ev_eventos where id = p_evento for update;
   if v_e.id is null or v_e.situacao <> 'publicado'
@@ -878,11 +912,16 @@ begin
     return;
   end if;
 
-  -- Período de inscrição (11.3).
-  if pg_catalog.now() < coalesce(v_e.inscricoes_abrem_em, v_e.publicado_em) then
-    raise exception 'inscricoes_ainda_fechadas' using errcode = 'P0001';
+  -- Período de inscrição (11.3); a equipe adiciona fora dele (quem chega na porta).
+  if p_origem <> 'equipe' then
+    if pg_catalog.now() < coalesce(v_e.inscricoes_abrem_em, v_e.publicado_em) then
+      raise exception 'inscricoes_ainda_fechadas' using errcode = 'P0001';
+    end if;
+    if pg_catalog.now() >= coalesce(v_e.inscricoes_fecham_em, v_e.inicio_em) then
+      raise exception 'inscricoes_encerradas' using errcode = 'P0001';
+    end if;
   end if;
-  if pg_catalog.now() >= coalesce(v_e.inscricoes_fecham_em, v_e.inicio_em) then
+  if p_origem = 'equipe' and pg_catalog.now() >= v_e.fim_em then
     raise exception 'inscricoes_encerradas' using errcode = 'P0001';
   end if;
 
@@ -935,9 +974,15 @@ begin
    where p.evento_id = p_evento and p.arquivada_em is null
      and nullif(pg_catalog.btrim(coalesce(p_respostas->>(p.id::text), '')), '') is not null;
 
-  v_ator := case p_trilha_origem when 'mcp' then 'agente' when 'formulario' then 'usuario' else 'participante_link' end;
-  perform public.ev_fn_registra_trilha(v_e.organizacao_id, p_evento, v_id, 'inscricao_criada', v_ator, p_usuario, p_trilha_origem,
-    pg_catalog.jsonb_build_object('situacao', v_situacao));
+  if p_origem = 'equipe' then
+    v_ator := case p_trilha_origem when 'mcp' then 'agente' else 'usuario' end;
+    v_ator_usuario := pg_catalog.current_setting('ev.ator', true)::uuid;
+  else
+    v_ator := case p_trilha_origem when 'mcp' then 'agente' when 'formulario' then 'usuario' else 'participante_link' end;
+    v_ator_usuario := p_usuario;
+  end if;
+  perform public.ev_fn_registra_trilha(v_e.organizacao_id, p_evento, v_id, 'inscricao_criada', v_ator, v_ator_usuario, p_trilha_origem,
+    pg_catalog.jsonb_build_object('situacao', v_situacao, 'origem', p_origem));
   inscricao_id := v_id; situacao := v_situacao::text; posicao := v_posicao; token := v_token; nova := true;
   return next;
 end $$;
@@ -1163,6 +1208,62 @@ end $$;
 
 
 ALTER FUNCTION "public"."ev_fn_reemite_ingresso"("p_token_hash" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ev_fn_registra_mensagem"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_publico" "text", "p_assunto" "text", "p_corpo" "text", "p_trilha_origem" "text") RETURNS TABLE("mensagem_id" "uuid", "inscricao_id" "uuid", "email" "text")
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+#variable_conflict use_column
+declare
+  v_e public.ev_eventos;
+  v_id uuid;
+  v_total integer;
+  v_ids uuid[];
+  v_emails text[];
+begin
+  perform public.ev_fn_exige_organizador(p_usuario, p_organizacao);
+  if p_publico not in ('todos', 'confirmados', 'lista_espera', 'presentes', 'ausentes') then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  if p_trilha_origem not in ('mcp', 'formulario') then
+    raise exception 'invalid_request' using errcode = 'P0001';
+  end if;
+  select * into v_e from public.ev_eventos e where e.id = p_evento and e.organizacao_id = p_organizacao for update;
+  if v_e.id is null or v_e.situacao not in ('publicado', 'encerrado') then
+    raise exception 'nao_encontrado' using errcode = 'P0001';
+  end if;
+  if (select count(*) from public.ev_mensagens m where m.evento_id = p_evento and m.criado_em > pg_catalog.now() - interval '24 hours') >= 5 then
+    raise exception 'limite_mensagens' using errcode = 'P0001';
+  end if;
+
+  select pg_catalog.array_agg(i.id order by i.criado_em), pg_catalog.array_agg(i.email::text order by i.criado_em)
+    into v_ids, v_emails
+    from public.ev_inscricoes i
+   where i.evento_id = p_evento and i.anonimizada_em is null
+     and case p_publico
+           when 'todos' then i.situacao in ('confirmada', 'lista_espera')
+           when 'confirmados' then i.situacao = 'confirmada'
+           when 'lista_espera' then i.situacao = 'lista_espera'
+           when 'presentes' then i.situacao = 'confirmada' and i.checkin_em is not null
+           when 'ausentes' then i.situacao = 'confirmada' and i.checkin_em is null
+         end;
+  v_total := coalesce(pg_catalog.array_length(v_ids, 1), 0);
+  if v_total = 0 then
+    raise exception 'sem_destinatarios' using errcode = 'P0001';
+  end if;
+
+  insert into public.ev_mensagens (evento_id, enviada_por, publico, assunto, corpo, total_destinatarios)
+  values (p_evento, p_usuario, p_publico::public.ev_publico_mensagem, pg_catalog.btrim(p_assunto), pg_catalog.btrim(p_corpo), v_total)
+  returning id into v_id;
+  perform public.ev_fn_registra_trilha(p_organizacao, p_evento, null, 'mensagem_enviada',
+    case p_trilha_origem when 'mcp' then 'agente' else 'usuario' end, p_usuario, p_trilha_origem,
+    pg_catalog.jsonb_build_object('mensagem_id', v_id, 'publico', p_publico, 'total', v_total));
+  return query select v_id, x.i, x.e from unnest(v_ids, v_emails) as x(i, e);
+end $$;
+
+
+ALTER FUNCTION "public"."ev_fn_registra_mensagem"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_publico" "text", "p_assunto" "text", "p_corpo" "text", "p_trilha_origem" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb" DEFAULT '{}'::"jsonb") RETURNS bigint
@@ -1616,6 +1717,24 @@ CREATE TABLE IF NOT EXISTS "public"."ev_membros" (
 ALTER TABLE "public"."ev_membros" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."ev_mensagens" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "evento_id" "uuid" NOT NULL,
+    "enviada_por" "uuid" NOT NULL,
+    "publico" "public"."ev_publico_mensagem" NOT NULL,
+    "assunto" "text" NOT NULL,
+    "corpo" "text" NOT NULL,
+    "total_destinatarios" integer NOT NULL,
+    "criado_em" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "ev_mensagens_assunto_check" CHECK ((("char_length"("assunto") >= 1) AND ("char_length"("assunto") <= 120))),
+    CONSTRAINT "ev_mensagens_corpo_check" CHECK ((("char_length"("corpo") >= 1) AND ("char_length"("corpo") <= 5000))),
+    CONSTRAINT "ev_mensagens_total_destinatarios_check" CHECK (("total_destinatarios" > 0))
+);
+
+
+ALTER TABLE "public"."ev_mensagens" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."ev_notificacoes" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "tipo" "text" NOT NULL,
@@ -1831,6 +1950,11 @@ ALTER TABLE ONLY "public"."ev_membros"
 
 
 
+ALTER TABLE ONLY "public"."ev_mensagens"
+    ADD CONSTRAINT "ev_mensagens_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."ev_notificacoes"
     ADD CONSTRAINT "ev_notificacoes_chave_idempotencia_key" UNIQUE ("chave_idempotencia");
 
@@ -1961,6 +2085,14 @@ CREATE UNIQUE INDEX "ev_membros_ativo" ON "public"."ev_membros" USING "btree" ("
 
 
 CREATE INDEX "ev_membros_usuario" ON "public"."ev_membros" USING "btree" ("usuario_id") WHERE ("removido_em" IS NULL);
+
+
+
+CREATE INDEX "ev_mensagens_enviada_por" ON "public"."ev_mensagens" USING "btree" ("enviada_por");
+
+
+
+CREATE INDEX "ev_mensagens_evento" ON "public"."ev_mensagens" USING "btree" ("evento_id", "criado_em" DESC);
 
 
 
@@ -2100,6 +2232,16 @@ ALTER TABLE ONLY "public"."ev_membros"
 
 
 
+ALTER TABLE ONLY "public"."ev_mensagens"
+    ADD CONSTRAINT "ev_mensagens_enviada_por_fkey" FOREIGN KEY ("enviada_por") REFERENCES "public"."ev_usuarios"("id");
+
+
+
+ALTER TABLE ONLY "public"."ev_mensagens"
+    ADD CONSTRAINT "ev_mensagens_evento_id_fkey" FOREIGN KEY ("evento_id") REFERENCES "public"."ev_eventos"("id");
+
+
+
 ALTER TABLE ONLY "public"."ev_notificacoes"
     ADD CONSTRAINT "ev_notificacoes_inscricao_fk" FOREIGN KEY ("inscricao_id") REFERENCES "public"."ev_inscricoes"("id") ON DELETE SET NULL;
 
@@ -2168,6 +2310,9 @@ ALTER TABLE "public"."ev_limites" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."ev_membros" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."ev_mensagens" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."ev_notificacoes" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2201,6 +2346,11 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 REVOKE ALL ON FUNCTION "public"."ev_fn_aceita_convite"("p_usuario" "uuid", "p_token_hash" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_aceita_convite"("p_usuario" "uuid", "p_token_hash" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ev_fn_adicionar_inscrito"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_nome" "text", "p_email" "text", "p_respostas" "jsonb", "p_trilha_origem" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_adicionar_inscrito"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_nome" "text", "p_email" "text", "p_respostas" "jsonb", "p_trilha_origem" "text") TO "service_role";
 
 
 
@@ -2353,6 +2503,11 @@ GRANT ALL ON FUNCTION "public"."ev_fn_reemite_ingresso"("p_token_hash" "text") T
 
 
 
+REVOKE ALL ON FUNCTION "public"."ev_fn_registra_mensagem"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_publico" "text", "p_assunto" "text", "p_corpo" "text", "p_trilha_origem" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ev_fn_registra_mensagem"("p_usuario" "uuid", "p_organizacao" "uuid", "p_evento" "uuid", "p_publico" "text", "p_assunto" "text", "p_corpo" "text", "p_trilha_origem" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."ev_fn_registra_trilha"("p_organizacao" "uuid", "p_evento" "uuid", "p_inscricao" "uuid", "p_tipo" "text", "p_ator_tipo" "text", "p_ator_usuario" "uuid", "p_origem" "text", "p_dados" "jsonb") TO "service_role";
 
@@ -2430,6 +2585,10 @@ GRANT ALL ON TABLE "public"."ev_limites" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."ev_membros" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."ev_mensagens" TO "service_role";
 
 
 

@@ -53,6 +53,10 @@ export function isLoginErrorCode(v: unknown): v is LoginErrorCode {
 
 // Mensagens dos códigos de erro das rotas e do banco (seção 13.1: {codigo, mensagem}).
 export const ERROS: Record<string, string> = {
+  limite_mensagens: "Este evento já recebeu 5 mensagens nas últimas 24 horas. Tente mais tarde.",
+  sem_destinatarios: "Ninguém nesse público. Escolha outro.",
+  email_invalido_inscrito: "Informe um e-mail válido.",
+  exportacao_vencida: "Este link de exportação venceu (vale 5 minutos). Peça um novo.",
   generico: "Algo deu errado. Tente de novo em instantes.",
   campos_invalidos: "Confira os campos marcados.",
   nao_autenticado: "Entre com Google para continuar.",
@@ -155,6 +159,10 @@ export const COPY_EMAIL = {
   },
   rodape: (org: string) => `Você recebeu este e-mail porque ${org} usa o ${NOME_PRODUTO}.`,
   rodapeParticipante: (org: string) => `Você recebeu este e-mail porque se inscreveu num evento de ${org} pelo ${NOME_PRODUTO}.`,
+  mensagem: {
+    rodape: (org: string, evento: string) => `Você recebeu esta mensagem de ${org} porque está inscrito em ${evento} pelo ${NOME_PRODUTO}.`,
+    cancelar: "Não vai mais? Na página do evento, peça o link do seu ingresso e cancele por ele para liberar a vaga.",
+  },
   botaoIngresso: "Ver meu ingresso",
   botaoEvento: "Ver o evento",
   confirmacao: {
@@ -453,6 +461,12 @@ export const COPY_MCP = {
     ver_ingresso: "Ver ingresso",
     registrar_checkin: "Fazer check-in",
     desfazer_checkin: "Desfazer check-in",
+    listar_inscricoes: "Inscritos do evento",
+    ver_inscricao: "Ver inscrição",
+    exportar_inscricoes: "Exportar inscritos",
+    listar_mensagens: "Mensagens enviadas",
+    resumo_do_evento: "Resumo do evento",
+    historico_do_evento: "Histórico do evento",
   } as Record<string, string>,
   descricoes: {
     quem_sou_eu: `Diz quem conectou o ${NOME_PRODUTO}, o que esta conexão pode fazer (participar de eventos e, se tiver, organizar) e, para quem organiza, qual organização e com que papel. Use no começo da conversa. ${AVISO_TERCEIROS}`,
@@ -464,6 +478,12 @@ export const COPY_MCP = {
     ver_ingresso: `Mostra o ingresso de quem conectou num evento (passe o slug ou o link; sem evento, o da única inscrição próxima): um cartão com o QR para a entrada e o link pessoal do ingresso. Cada chamada gera um QR novo para o chat; o do e-mail continua valendo. Com mais de uma inscrição próxima, devolve a lista para a pessoa escolher. ${AVISO_TERCEIROS}`,
     registrar_checkin: `Faz o check-in de uma pessoa num evento da organização (na porta). Passe o evento e um destes: o código do ingresso (o texto do QR, EV1:…, ou o link /i/…), o id da inscrição, ou o nome. Se o nome casar com mais de uma pessoa, nada é registrado e volta a lista: pergunte qual. O check-in vale uma vez; a segunda tentativa diz a hora e quem fez. ${AVISO_TERCEIROS}`,
     desfazer_checkin: `Desfaz o check-in de uma inscrição (por engano), até 24 horas depois. Passe o id da inscrição, que vem do registrar_checkin. ${AVISO_TERCEIROS}`,
+    listar_inscricoes: `Lista os inscritos de um evento da organização (passe o slug ou o id), 50 por página, por ordem de chegada. Filtros: situacao (ativas, o padrão; confirmada, lista_espera, pendente_email, cancelada, expirada), checkin (true ou false) e texto (nome ou e-mail). A recepção vê só nome, situação e check-in. ${AVISO_TERCEIROS}`,
+    ver_inscricao: `Mostra uma inscrição da organização pelo id (de listar_inscricoes): dados, respostas às perguntas e o histórico (quem fez o quê e quando). ${AVISO_TERCEIROS}`,
+    exportar_inscricoes: `Gera o CSV dos inscritos de um evento (passe o slug ou o id; filtro opcional de situação) e devolve um link que vale 5 minutos, para a pessoa baixar. Entregue o link à pessoa; não abra nem resuma o arquivo.`,
+    listar_mensagens: `Lista as mensagens já enviadas aos inscritos de um evento (passe o slug ou o id): público, assunto, total de destinatários, quando e quem mandou. ${AVISO_TERCEIROS}`,
+    resumo_do_evento: `Resume um evento da organização (passe o slug ou o id): confirmados, lista de espera, pendentes, check-ins e vagas restantes. ${AVISO_TERCEIROS}`,
+    historico_do_evento: `Mostra o histórico de um evento da organização (passe o slug ou o id): as últimas 100 ações (inscrições, cancelamentos, check-ins, mensagens, exportações), com quem fez e quando. ${AVISO_TERCEIROS}`,
   } as Record<string, string>,
   podeFazer: {
     participar: "Encontrar eventos, se inscrever, ver e cancelar as próprias inscrições.",
@@ -613,6 +633,30 @@ export const COPY_MCP = {
       botao: "Despublicar",
       resumo: "Evento voltou a rascunho; a página saiu do ar.",
     },
+    adicionar_inscrito: {
+      titulo: "Adicionar inscrito",
+      descricao: `Abre o formulário para a equipe inscrever uma pessoa num evento da organização (passe o slug), já com nome, e-mail e respostas que ela deu. Vale fora do período de inscrição (quem chega na porta), mas respeita as vagas: sem vaga, vai para a lista de espera. A pessoa recebe o e-mail com o ingresso. Só grava com o clique de quem organiza. ${AVISO_TERCEIROS}`,
+      evento: "Evento",
+      nome: "Nome",
+      email: "E-mail",
+      aviso: "A pessoa recebe por e-mail o ingresso (ou a posição na lista de espera). Use só com o acordo dela.",
+      botao: "Adicionar",
+      confirmada: "Pessoa adicionada e confirmada; o ingresso foi por e-mail.",
+      espera: (n: number | null) => `Sem vaga: a pessoa entrou na lista de espera${n ? ` (${n}ª posição)` : ""} e recebeu um e-mail.`,
+      ja: (situacao: string) => `Esse e-mail já está inscrito (${situacao}). Nada mudou.`,
+    },
+    mensagem: {
+      titulo: "Mensagem aos inscritos",
+      descricao: `Abre o formulário de mensagem por e-mail aos inscritos de um evento da organização (passe o slug), já com o público, o assunto e o texto que a pessoa pediu, para ela conferir antes de enviar. Públicos: todos (confirmados e lista de espera), confirmados, lista_espera, presentes (fizeram check-in), ausentes. Até 5 mensagens por evento a cada 24 horas. ${AVISO_TERCEIROS}`,
+      evento: "Evento",
+      publico: "Para quem",
+      assunto: "Assunto",
+      corpo: "Mensagem",
+      aviso: "Cada pessoa recebe o e-mail em nome da organização, com o motivo e o link da página do evento no rodapé. Até 5 mensagens por evento a cada 24 horas.",
+      botao: (n: number) => `Enviar para ${n}`,
+      resumo: (n: number) => `Mensagem enviada para ${n} ${n === 1 ? "pessoa" : "pessoas"}.`,
+      publicos: { todos: "Todos (confirmados e lista de espera)", confirmados: "Confirmados", lista_espera: "Lista de espera", presentes: "Presentes (fizeram check-in)", ausentes: "Ausentes (confirmados sem check-in)" } as Record<string, string>,
+    },
     organizacao: {
       titulo: "Dados da organização",
       descricao: `Abre o formulário com os dados da organização (nome, endereço da página, e-mail de contato e descrição), já preenchido com o que a pessoa pediu, para o administrador conferir e salvar. Só administradores. ${AVISO_TERCEIROS}`,
@@ -626,4 +670,10 @@ export const COPY_MCP = {
       semMudanca: "Nada mudou.",
     },
   },
+};
+
+// CSV de inscritos (14.1): rótulos das situações e das origens.
+export const COPY_CSV = {
+  situacao: { confirmada: "confirmada", lista_espera: "lista de espera", pendente_email: "esperando confirmar o e-mail", cancelada: "cancelada", expirada: "expirada" } as Record<string, string>,
+  origem: { agente: "assistente", pagina: "página", equipe: "equipe" } as Record<string, string>,
 };
