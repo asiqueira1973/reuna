@@ -150,3 +150,27 @@ export function confirmarAcao(p: { organizacao: string; resumo: string; url: str
     texto: `${corpo}\n\n${c.botao}: ${p.url}\n\n${c.validade}\n\n${rodape}`,
   };
 }
+
+// Código de 6 dígitos para baixar ou excluir os dados pelo /i (20.2; 8.10). Recebe: o código.
+export function codigoDados(codigo: string) {
+  const c = COPY_EMAIL.codigoDados;
+  const corpo = c.corpo(codigo);
+  return {
+    assunto: c.assunto,
+    html: layout(c.assunto, [corpo], null, [c.validade], c.rodape),
+    texto: `${corpo}\n\n${c.validade}\n\n${c.rodape}`,
+  };
+}
+
+// Alerta de tamanho do banco ao ADMIN_EMAIL (11.28).
+export function alertaBanco(totalMb: number, evMb: number, limiteMb: number) {
+  const c = COPY_EMAIL.alertaBanco;
+  const corpo = c.corpo(totalMb, evMb, limiteMb);
+  return { assunto: c.assunto, html: layout(c.assunto, [corpo], null, [], c.rodape), texto: `${corpo}\n\n${c.rodape}` };
+}
+
+// Alerta de login recusado por email_em_uso ao ADMIN_EMAIL (pendência do 8.2). Sem dado pessoal.
+export function alertaEmailEmUso() {
+  const c = COPY_EMAIL.alertaEmailEmUso;
+  return { assunto: c.assunto, html: layout(c.assunto, [c.corpo], null, [], c.rodape), texto: `${c.corpo}\n\n${c.rodape}` };
+}

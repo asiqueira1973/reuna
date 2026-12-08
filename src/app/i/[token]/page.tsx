@@ -1,10 +1,10 @@
 // [Participante] Ingresso — seções 6.2, 10.1, 11.11 e 11.13: /i/{token}. O link é a credencial da
 // inscrição: mostra o QR (só EV1:{token}), o nome, o evento, a data, o local ou o link (este só
 // para confirmada, a partir de 1 h antes do início), a situação, o .ics e o botão de cancelar (com
-// uma etapa de confirmação, ?cancelar=1). Fora da busca e sem Referer para outros sites (o token vai na URL; same-origin, e não no-referrer, porque com no-referrer o navegador manda Origin: null no POST de cancelar e a checagem de origem recusa).
+// uma etapa de confirmação, ?cancelar=1) e o link "Seus dados" (/i/{token}/dados, 8.10). Fora da busca e sem Referer para outros sites (o token vai na URL; same-origin, e não no-referrer, porque com no-referrer o navegador manda Origin: null no POST de cancelar e a checagem de origem recusa).
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { COPY_EMAIL, COPY_EVENTO, COPY_INGRESSO, ERROS, FUSO_ROTULO, NOME_PRODUTO, mensagemDeErro } from "@/lib/copy";
+import { COPY_DADOS, COPY_EMAIL, COPY_EVENTO, COPY_INGRESSO, ERROS, FUSO_ROTULO, NOME_PRODUTO, mensagemDeErro } from "@/lib/copy";
 import { periodoPorExtenso } from "@/lib/datas";
 import { FUSO_PADRAO } from "@/lib/limits";
 import { dadosDoEmail } from "@/server/registrations/notify";
@@ -106,7 +106,9 @@ async function IngressoView({ params, searchParams }: Props) {
           <a className={styles.secondary} href={`/e/${e.slug}`}>{COPY_EMAIL.botaoEvento}</a>
         </div>
       )}
-      <p className={styles.hint}>{COPY_INGRESSO.pessoal}</p>
+      <p className={styles.hint}>
+        {COPY_INGRESSO.pessoal} · <a href={`/i/${token}/dados`}>{COPY_DADOS.link}</a>
+      </p>
     </div>
   );
 }

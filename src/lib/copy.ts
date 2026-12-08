@@ -59,6 +59,11 @@ export const ERROS: Record<string, string> = {
   organizacao_com_eventos: "A organização tem evento publicado em andamento. Cancele esses eventos antes (os inscritos recebem o motivo) e tente de novo.",
   acao_vencida: "Este link venceu (vale 15 minutos). Peça de novo pela conversa.",
   acao_usada: "Este link já foi usado.",
+  codigo_invalido: "Código errado. Confira o e-mail mais recente; depois de 5 erros, peça um código novo.",
+  codigo_vencido: "Este código venceu ou já foi usado (vale 10 minutos). Peça um novo.",
+  confirmacao_excluir: "Para confirmar, digite EXCLUIR.",
+  sem_dados: "Você não tem inscrições guardadas: não há dados para excluir.",
+  dados_link_vencido: "Este link venceu (vale 5 minutos). Peça de novo pela conversa.",
   acao_invalida: "Este link não existe. Confira se copiou o endereço inteiro ou peça de novo pela conversa.",
   outro_usuario: "Este link é de outra pessoa. Entre com a conta Google que fez o pedido.",
   informe_inscricao: "Diga qual inscrição remover (o id vem de listar_inscricoes).",
@@ -172,6 +177,24 @@ export const COPY_EMAIL = {
     motivo: (m: string) => `Motivo informado pela organização: ${m}`,
     duvida: "Dúvidas? Responda este e-mail para falar com a organização.",
   },
+  codigoDados: {
+    assunto: "Seu código para ver ou excluir seus dados",
+    corpo: (codigo: string) => `Seu código é ${codigo}. Digite-o na página do seu ingresso para baixar ou excluir os seus dados de inscrição.`,
+    validade: "O código vale 10 minutos. Se não foi você que pediu, ignore este e-mail: sem o código, nada muda.",
+    rodape: `Você recebeu este e-mail porque alguém pediu, na página de um ingresso do ${NOME_PRODUTO}, um código para este endereço.`,
+  },
+  // Alertas da instância ao ADMIN_EMAIL (11.28; pendência do 8.2), no máximo 1 por dia cada.
+  alertaBanco: {
+    assunto: `${NOME_PRODUTO}: o banco passou de 70% do limite`,
+    corpo: (total: number, ev: number, limite: number) =>
+      `O banco usa ${total} MB de ${limite} MB (${Math.round((total / limite) * 100)}%). Só as tabelas do ${NOME_PRODUTO} somam ${ev} MB.`,
+    rodape: "Alerta automático da faxina diária; volta amanhã se continuar acima de 70%.",
+  },
+  alertaEmailEmUso: {
+    assunto: `${NOME_PRODUTO}: login recusado por e-mail já usado`,
+    corpo: "Alguém tentou entrar com uma conta Google cujo e-mail já pertence a outra conta. O login foi recusado. Se for a mesma pessoa (conta Google recriada), troque o vínculo pelo banco.",
+    rodape: "Alerta automático; no máximo um por dia. O e-mail da pessoa não vai neste aviso.",
+  },
   confirmarAcao: {
     assunto: (org: string) => `Confirme o pedido em ${org}`,
     corpo: (resumo: string) => `Pela conversa, você pediu: ${resumo}. Nada acontece até você confirmar pelo botão.`,
@@ -253,7 +276,7 @@ export const COPY_PAGINA_INSCRICAO = {
   opcional: "opcional",
   consentimento: (org: string) => `Concordo em compartilhar meu nome, e-mail e respostas com ${org}.`,
   aviso: (org: string) => `Ao confirmar, ${org} recebe seu nome, e-mail e as respostas acima.`,
-  privacidade: "Os organizadores veem só o seu nome, e-mail e respostas dos eventos em que você se inscrever.",
+  privacidade: "Os organizadores veem só o seu nome, e-mail e respostas dos eventos em que você se inscrever. Pelo link do ingresso, em \"Seus dados\", você baixa ou exclui seus dados quando quiser.",
   linkPrivacidade: "Privacidade",
   botao: "Inscrever-me",
   botaoEspera: "Entrar na lista de espera",
@@ -290,6 +313,7 @@ export const COPY_ACAO = {
     cancelar_evento: "Evento cancelado. Os inscritos vão receber um e-mail com o motivo.",
     remover_inscrito: "Inscrição removida. A pessoa vai receber um e-mail.",
     excluir_organizacao: "Organização excluída. Ela saiu do ar e as conexões dela deixaram de valer.",
+    excluir_meus_dados: "Seus dados de inscrição foram excluídos. As inscrições em eventos que ainda não aconteceram foram canceladas.",
   } as Record<string, string>,
   feitoTitulo: "Pronto",
   enviado: (email: string) => `Mandei para ${email} um link que vale 15 minutos. Nada acontece até a pessoa abrir o link, entrar com a mesma conta Google e confirmar.`,
@@ -298,7 +322,27 @@ export const COPY_ACAO = {
     cancelar_evento: (titulo: string, n: number) => `cancelar o evento "${titulo}" e avisar ${n} ${n === 1 ? "pessoa" : "pessoas"} por e-mail`,
     remover_inscrito: (nome: string, titulo: string) => `remover a inscrição de ${nome} em "${titulo}"`,
     excluir_organizacao: (org: string) => `excluir a organização ${org}`,
+    excluir_meus_dados: (n: number) => `excluir os seus dados de ${n} ${n === 1 ? "inscrição" : "inscrições"}`,
   },
+};
+
+// Página /i/{token}/dados (20.2): quem se inscreveu pela página baixa ou exclui os dados com um
+// código de 6 dígitos mandado ao e-mail da inscrição.
+export const COPY_DADOS = {
+  link: "Seus dados",
+  titulo: "Seus dados",
+  texto: "Você pode baixar ou excluir os dados de todas as inscrições feitas com este e-mail. Primeiro mandamos um código para o e-mail da inscrição.",
+  pedir: "Mandar código por e-mail",
+  enviado: "Mandamos um código de 6 dígitos para o e-mail da inscrição. Ele vale 10 minutos.",
+  codigo: "Código",
+  baixar: "Baixar meus dados",
+  excluirTitulo: "Excluir meus dados",
+  excluirTexto: "Nome, e-mail e respostas viram anônimos em todas as inscrições deste e-mail; as de eventos que ainda não aconteceram são canceladas. Não dá para desfazer.",
+  excluirConfirmacao: "Para confirmar, digite EXCLUIR",
+  excluir: "Excluir meus dados",
+  excluidoTitulo: "Dados excluídos",
+  excluidoTexto: "Seus dados de inscrição foram excluídos. Este ingresso não vale mais.",
+  voltar: "Voltar ao ingresso",
 };
 
 // Página /novo-ingresso/{token} (6.2): o botão gera o ingresso novo (o GET só mostra).
@@ -515,6 +559,7 @@ export const COPY_MCP = {
     ver_inscricao: "Ver inscrição",
     exportar_inscricoes: "Exportar inscritos",
     pedir_confirmacao_por_email: "Pedir confirmação por e-mail",
+    exportar_meus_dados: "Exportar meus dados",
     listar_mensagens: "Mensagens enviadas",
     resumo_do_evento: "Resumo do evento",
     historico_do_evento: "Histórico do evento",
@@ -531,7 +576,8 @@ export const COPY_MCP = {
     desfazer_checkin: `Desfaz o check-in de uma inscrição (por engano), até 24 horas depois. Passe o id da inscrição, que vem do registrar_checkin. ${AVISO_TERCEIROS}`,
     listar_inscricoes: `Lista os inscritos de um evento da organização (passe o slug ou o id), 50 por página, por ordem de chegada. Filtros: situacao (ativas, o padrão; confirmada, lista_espera, pendente_email, cancelada, expirada), checkin (true ou false) e texto (nome ou e-mail). A recepção vê só nome, situação e check-in. ${AVISO_TERCEIROS}`,
     ver_inscricao: `Mostra uma inscrição da organização pelo id (de listar_inscricoes): dados, respostas às perguntas e o histórico (quem fez o quê e quando). ${AVISO_TERCEIROS}`,
-    pedir_confirmacao_por_email: `Para cancelar evento, remover inscrito ou excluir a organização quando o formulário não aparece: manda à própria pessoa um e-mail com um link de 15 minutos; ela confirma na página, logada. Você não confirma nada e nada muda antes do clique dela. Diga isso à pessoa. Ações: cancelar_evento (evento e motivo, que vai aos inscritos), remover_inscrito (inscricao, de listar_inscricoes, e motivo opcional), excluir_organizacao (só administrador).`,
+    pedir_confirmacao_por_email: `Para ações que não se desfazem quando o formulário não aparece: manda à própria pessoa um e-mail com um link de 15 minutos; ela confirma na página, logada. Você não confirma nada e nada muda antes do clique dela. Diga isso à pessoa. Ações: excluir_meus_dados (qualquer pessoa: anonimiza as próprias inscrições); para quem organiza, cancelar_evento (evento e motivo, que vai aos inscritos), remover_inscrito (inscricao, de listar_inscricoes, e motivo opcional) e excluir_organizacao (só administrador).`,
+    exportar_meus_dados: "Gera um link (vale 5 minutos) para a pessoa baixar, em JSON, todas as inscrições dela: eventos, situação, respostas e datas. Entregue o link à pessoa; não leia o arquivo.",
     exportar_inscricoes: `Gera o CSV dos inscritos de um evento (passe o slug ou o id; filtro opcional de situação) e devolve um link que vale 5 minutos, para a pessoa baixar. Entregue o link à pessoa; não abra nem resuma o arquivo.`,
     listar_mensagens: `Lista as mensagens já enviadas aos inscritos de um evento (passe o slug ou o id): público, assunto, total de destinatários, quando e quem mandou. ${AVISO_TERCEIROS}`,
     resumo_do_evento: `Resume um evento da organização (passe o slug ou o id): confirmados, lista de espera, pendentes, check-ins e vagas restantes. ${AVISO_TERCEIROS}`,
@@ -573,7 +619,7 @@ export const COPY_MCP = {
       consentimento: (org: string) => `Concordo em compartilhar nome, e-mail e respostas com ${org}`,
       consentimentoGenerico: "Concordo em compartilhar nome, e-mail e respostas com a organização do evento",
       aviso: (org: string) => `Ao confirmar, ${org} recebe seu nome, e-mail e as respostas acima.`,
-      privacidade: "Os organizadores veem só o seu nome, e-mail e respostas dos eventos em que você se inscrever.",
+      privacidade: "Os organizadores veem só o seu nome, e-mail e respostas dos eventos em que você se inscrever. Para baixar ou excluir seus dados, peça aqui na conversa quando quiser.",
       botao: "Inscrever",
       botaoEspera: "Entrar na lista de espera",
     },
@@ -703,6 +749,16 @@ export const COPY_MCP = {
       aviso: "A pessoa recebe um e-mail. Se ocupava vaga, a próxima da lista de espera entra. Não dá para desfazer.",
       botao: "Remover inscrição",
       resumo: "Inscrição removida; a pessoa recebe um e-mail.",
+    },
+    excluir_meus_dados: {
+      titulo: "Excluir meus dados",
+      descricao: "Abre o formulário para a pessoa excluir os próprios dados de inscrição: nome, e-mail e respostas viram anônimos em todas as inscrições, e as inscrições em eventos que ainda não aconteceram são canceladas (a vaga vai para a espera). A conta Google continua. Não dá para desfazer. Só a pessoa confirma, no formulário, digitando EXCLUIR.",
+      confirmacao: "Para confirmar, digite EXCLUIR",
+      aviso: (n: number, ativas: number) =>
+        `${n} ${n === 1 ? "inscrição fica anônima" : "inscrições ficam anônimas"} (nome, e-mail e respostas)${ativas ? `; ${ativas} em eventos que ainda não aconteceram ${ativas === 1 ? "será cancelada" : "serão canceladas"}` : ""}. Não dá para desfazer.`,
+      vazio: "Você não tem inscrições guardadas.",
+      botao: "Excluir meus dados",
+      resumo: (n: number) => `Dados excluídos: ${n} ${n === 1 ? "inscrição ficou anônima" : "inscrições ficaram anônimas"}.`,
     },
     excluir_organizacao: {
       titulo: "Excluir organização",

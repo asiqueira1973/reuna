@@ -296,7 +296,7 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 
 **`ev_perguntas`** — `id` uuid pk · `evento_id` · `ordem` smallint (1–5) · `texto` text (até 200) · `tipo` ev_tipo_pergunta · `opcoes` text[] nulo (só em `escolha_unica`, 2–10 opções) · `obrigatoria` bool default false · `arquivada_em` nulo (ativa; pergunta com resposta é arquivada, não apagada). Único (`evento_id`, `ordem`) onde ativa.
 
-**`ev_inscricoes`** — `id` uuid pk · `evento_id` · `usuario_id` → ev_usuarios nulo (inscrição pela página sem Google) · `nome` text (2–120) · `email` citext · `situacao` ev_situacao_inscricao · `posicao_espera` int nulo (fora da espera) · `origem` ev_origem_inscricao · `ingresso_token_hash` text unique nulo (antes de confirmar o e-mail) · `ingresso_versao` int default 1 · `email_token_hash` text nulo (só em `pendente_email`) · `reemissao_token_hash` text unique nulo (nenhum pedido de ingresso novo em aberto; 8.6) · `reemissao_ate` timestamptz nulo (idem) · `ingresso_chat_hash` text unique nulo (o QR nunca foi mostrado no chat, ou foi gerado ingresso novo; 8.7) · `pendente_ate` timestamptz nulo (só em `pendente_email`) · `segura_vaga` bool nulo (só em `pendente_email`: true se havia vaga; false se vai para a espera ao confirmar) · `confirmada_em` nulo · `checkin_em` nulo (não entrou) · `checkin_por` → ev_usuarios nulo · `cancelada_em` nulo · `cancelada_por` ev_cancelada_por nulo · `criado_em` · `atualizado_em` · `anonimizada_em` nulo. Único parcial (`evento_id`, `email`) onde `situacao in ('pendente_email','confirmada','lista_espera')`. Índices: (`evento_id`, `situacao`, `posicao_espera`); (`usuario_id`); (`email`).
+**`ev_inscricoes`** — `id` uuid pk · `evento_id` · `usuario_id` → ev_usuarios nulo (inscrição pela página sem Google) · `nome` text (2–120) · `email` citext · `situacao` ev_situacao_inscricao · `posicao_espera` int nulo (fora da espera) · `origem` ev_origem_inscricao · `ingresso_token_hash` text unique nulo (antes de confirmar o e-mail) · `ingresso_versao` int default 1 · `email_token_hash` text nulo (só em `pendente_email`) · `reemissao_token_hash` text unique nulo (nenhum pedido de ingresso novo em aberto; 8.6) · `reemissao_ate` timestamptz nulo (idem) · `ingresso_chat_hash` text unique nulo (o QR nunca foi mostrado no chat, ou foi gerado ingresso novo; 8.7) · `pendente_ate` timestamptz nulo (só em `pendente_email`) · `segura_vaga` bool nulo (só em `pendente_email`: true se havia vaga; false se vai para a espera ao confirmar) · `confirmada_em` nulo · `checkin_em` nulo (não entrou) · `checkin_por` → ev_usuarios nulo · `cancelada_em` nulo · `cancelada_por` ev_cancelada_por nulo · `criado_em` · `atualizado_em` · `anonimizada_em` nulo · `dados_codigo_hash` text nulo (nenhum código de dados pedido pelo `/i` em aberto; 8.10) · `dados_codigo_ate` timestamptz nulo (idem) · `dados_codigo_tentativas` smallint default 0 (8.10). Único parcial (`evento_id`, `email`) onde `situacao in ('pendente_email','confirmada','lista_espera')`. Índices: (`evento_id`, `situacao`, `posicao_espera`); (`usuario_id`); (`email`).
 
 **`ev_respostas`** — `inscricao_id` · `pergunta_id` · `valor` text (até 500). PK (`inscricao_id`, `pergunta_id`).
 
@@ -314,12 +314,12 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 
 **`ev_limites`** (anti-abuso) — `chave` text (`ip:{hmac}`, `usuario:{id}`, `email:{hmac}`) · `acao` text · `janela_inicio` timestamptz · `contagem` int. PK (`chave`, `acao`, `janela_inicio`). Apagada após 2 dias.
 
-**`ev_acoes_pendentes`** (decisão D sem formulário, 13.5) — `id` uuid pk · `usuario_id` · `organizacao_id` · `acao` text · `parametros` jsonb · `resumo` text · `token_hash` text unique · `expira_em` (15 min) · `confirmada_em` nulo · `criado_em`.
+**`ev_acoes_pendentes`** (decisão D sem formulário, 13.5) — `id` uuid pk · `usuario_id` · `organizacao_id` nulo (só em `excluir_meus_dados`, que não é de organização; 8.10) · `acao` text · `parametros` jsonb · `resumo` text · `token_hash` text unique · `expira_em` (15 min) · `confirmada_em` nulo · `criado_em`.
 
 ### 7.4 Exclusão
 | Entidade | Estratégia |
 |---|---|
-| Organização | soft (`excluida_em`); 30 dias depois a faxina apaga eventos, inscrições e membros |
+| Organização | soft (`excluida_em`); 30 dias depois a faxina anonimiza as inscrições dos eventos dela, apaga os convites e revoga as conexões; a linha da organização, os eventos e os membros ficam (trilha e contagens; o gatilho do último administrador impede remover os membros) (8.10) |
 | Evento | nunca apagado pelo organizador: rascunho sem inscrição pode ser apagado (hard); o resto é cancelado |
 | Inscrição | soft (situação `cancelada`/`expirada`); anonimizada pela retenção (11.27) ou a pedido do titular |
 | Membro | soft (`removido_em`) |
@@ -343,6 +343,12 @@ Campo sem "nulo" é `not null`. Para cada campo nulo, o caso.
 | `ev_fn_exige_porta(membro, evento_id)` | função (8.7) | Membro ativo de qualquer papel da organização do evento |
 | `ev_fn_ingresso_chat(inscricao_id)` | função (8.7) | Código do QR mostrado no chat (`ver_ingresso`): só o hash; cada pedido troca o anterior; o do e-mail continua valendo |
 | `ev_fn_adicionar_inscrito(membro, organizacao, evento, nome, email, respostas, origem)` | função (8.8) | Organizador ou acima; chama `ev_fn_inscrever` com a origem `equipe`, que ignora o período de inscrição (não as vagas) e registra o membro na trilha |
+| `ev_fn_anonimiza_inscricoes(ids)` | função (8.10) | Nome "Participante", e-mail `anon-{id}@invalido`, sem usuário, tokens, reemissão e código; apaga as respostas; na fila, endereço anônimo e sem corpo. Situação e check-in ficam |
+| `ev_fn_excluir_dados_titular(usuario, email, trilha_origem)` | função (8.10) | Excluir os próprios dados: cancela as ativas sem check-in de eventos que não terminaram (sobe a espera) e anonimiza todas; devolve uma linha jsonb com os promovidos |
+| `ev_fn_pede_codigo_dados(token_hash, codigo_hash)` / `ev_fn_confere_codigo_dados(token_hash, codigo_hash)` | função (8.10) | Código de 6 dígitos do `/i`: 10 min, 5 tentativas, uso único |
+| `ev_fn_faxina()` | função (8.10) | Rotina diária da 11.27 (encerra, anonimiza até 5000 por dia, limpa fila, trilha, limites e pedidos D; organização excluída há 30 dias) |
+| `ev_fn_expirar_pendentes_todas()` | função (8.10) | Versão do cron de `ev_fn_expirar_pendentes`: todos os eventos, uma linha jsonb com o evento de cada promovido; evento que já terminou não promove |
+| `ev_fn_tamanho_banco()` | função (8.10) | MB do banco inteiro e das `ev_*` (11.28) |
 | `ev_fn_registra_mensagem(membro, organizacao, evento, publico, assunto, corpo, origem)` | função (8.8) | Trava o evento; recusa a 6ª mensagem em 24 h (11.16) e público vazio; grava `ev_mensagens` e a trilha; devolve os destinatários |
 | `ev_fn_cancelar_evento(membro, organizacao, evento, motivo, origem)` | função (8.9) | Só `publicado` que não terminou; evento `cancelado` com o motivo; todas as inscrições ativas `cancelada` por `evento_cancelado`; devolve quem avisar (o servidor manda o e-mail) |
 | `ev_fn_remover_inscrito(membro, organizacao, inscricao, origem)` | função (8.9) | Inscrição ativa `cancelada` por `organizacao`; promove a espera |
@@ -449,8 +455,8 @@ Formulários D e `/confirmar-acao/{token}` para clientes sem formulário.
 
 ### 8.10 LGPD, retenção e faxina
 `exportar_meus_dados`, formulário `excluir_meus_dados`, aviso de privacidade, `/api/cron/diario`.
-- [ ] Faxina expira pendentes, encerra eventos passados, anonimiza o que venceu (11.27) e manda o alerta de tamanho (11.28).
-- [ ] Excluir os próprios dados anonimiza todas as inscrições da pessoa e mantém as contagens dos eventos.
+- [x] Faxina expira pendentes, encerra eventos passados, anonimiza o que venceu (11.27) e manda o alerta de tamanho (11.28).
+- [x] Excluir os próprios dados anonimiza todas as inscrições da pessoa e mantém as contagens dos eventos.
 
 ### 8.11 Site, documentação e compatibilidade
 `/`, `/docs/conectar`, `/privacidade`, `/termos`; teste manual por cliente (seção 17.1).
@@ -502,7 +508,9 @@ Cada página existe porque **não cabe no chat**. Sem motivo, não existe.
 | `/i/{token}` | participante | Mostrar o QR na porta sem depender do chat (sinal fraco, agente lento, sem conta); .ics |
 | `/o/{slug}` | público | Lista de eventos públicos da organização; link na bio do organizador |
 | `/checkin/{evento}` | recepção | **Câmera**: formulário no chat roda em iframe sem acesso garantido à câmera; leitura contínua e rápida |
-| `/confirmar-acao/{token}` | organizador | Decisão D em cliente sem formulário: o clique precisa vir de fora do modelo (13.5) |
+| `/confirmar-acao/{token}` | organizador; qualquer usuário em `excluir_meus_dados` | Decisão D em cliente sem formulário: o clique precisa vir de fora do modelo (13.5) |
+| `/i/{token}/dados` | participante sem conta | Exportar ou excluir os dados sem conta Google: o código vai ao e-mail da inscrição, fora do chat (20.2; 8.10) |
+| `/dados-excluidos` | participante sem conta | Fim da exclusão pelo `/i`: o ingresso já não vale, então não há para onde voltar (8.10) |
 
 ### 10.2 Formulários no chat
 | Formulário | Quem | Classe | Campos principais |
@@ -584,7 +592,7 @@ confirmada | lista_espera | pendente_email ─cancelar─▶ cancelada
 ## 13. Contratos de API e ferramentas MCP
 
 ### 13.1 Rotas internas
-`/api/auth/google/callback`, `/oauth/{autorizar,token,registrar}`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/mcp`, `POST /api/publico/eventos/{slug}/inscricoes` (Turnstile), `POST /api/publico/eventos/{slug}/reenviar`, `GET /confirmar/{token}` (só mostra) e `POST /confirmar/{token}/enviar` (confirma; 8.6), `GET /novo-ingresso/{token}` (só mostra) e `POST /novo-ingresso/{token}/enviar` (troca o ingresso; 8.6), `POST /api/ingresso/{token}/cancelar`, `GET /api/ingresso/{token}/ics`, `GET /api/ingresso/{token}/qr.svg`, `POST /api/checkin` (sessão + membro), `GET /api/exportacoes/{token}` (CSV; link assinado de 5 min, papel conferido no clique; 8.8), `GET /confirmar-acao/{token}` (só mostra) e `POST /confirmar-acao/{token}/enviar` (sessão do mesmo usuário; executa a decisão; 8.9), `GET /api/cron/diario` (Bearer `CRON_SECRET`). Erros: `{ "codigo": "...", "mensagem": "..." }`.
+`/api/auth/google/callback`, `/oauth/{autorizar,token,registrar}`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource`, `/mcp`, `POST /api/publico/eventos/{slug}/inscricoes` (Turnstile), `POST /api/publico/eventos/{slug}/reenviar`, `GET /confirmar/{token}` (só mostra) e `POST /confirmar/{token}/enviar` (confirma; 8.6), `GET /novo-ingresso/{token}` (só mostra) e `POST /novo-ingresso/{token}/enviar` (troca o ingresso; 8.6), `POST /api/ingresso/{token}/cancelar`, `GET /api/ingresso/{token}/ics`, `GET /api/ingresso/{token}/qr.svg`, `POST /api/checkin` (sessão + membro), `GET /api/exportacoes/{token}` (CSV; link assinado de 5 min, papel conferido no clique; 8.8), `GET /confirmar-acao/{token}` (só mostra) e `POST /confirmar-acao/{token}/enviar` (sessão do mesmo usuário; executa a decisão; 8.9), `GET /api/meus-dados/{token}` (JSON; link assinado de 5 min; 8.10), `/i/{token}/dados` com `POST /api/ingresso/{token}/codigo` (código de 6 dígitos ao e-mail da inscrição) e `POST /api/ingresso/{token}/dados` (exportar ou excluir com o código; 8.10), `GET /api/cron/diario` (Bearer `CRON_SECRET`; diário pelo `vercel.json`). Erros: `{ "codigo": "...", "mensagem": "..." }`.
 
 ### 13.2 Convenções das ferramentas
 Iguais ao Vaga Aberta (13.3 de lá): nomes em português; descrições em `src/lib/copy.ts`; `readOnlyHint` nas consultas; zod com `.describe()`; visibilidade `["model"]` para C, O, `abrir_formulario_*` e prévia; `["app"]` para `salvar_*` e opções. Texto de terceiros vem em `conteudo_de_terceiros` (20.3). Saída de `salvar_*`: `{ ok, ids, resumo }` ou `{ ok:false, erros }`.
@@ -982,18 +990,19 @@ Igual ao do Vaga Aberta, com `ev_trilha` e `ev_fn_registra_trilha`.
 ### `.claude/hooks/guard-decisoes.sh`
 ```bash
 #!/bin/bash
-# Princípio 2 e regra 11.20: ação D (cancelar evento, remover inscrito, excluir organização)
-# só em src/server/mcp/forms/<acao>/save.ts (ferramentas visibility ["app"]) e na rota /confirmar-acao.
+# Princípio 2 e regra 11.20: ação D (cancelar evento, remover inscrito, excluir organização,
+# excluir os próprios dados) só em src/server/mcp/forms/<acao>/save.ts (ferramentas visibility
+# ["app"]), na rota /confirmar-acao e, para os dados do titular, na rota do /i com código (8.10).
 command -v jq >/dev/null || { echo "Guardrail inativo: instale o jq (apt-get install -y jq)." >&2; exit 2; }
 input=$(cat)
 path=$(echo "$input" | jq -r '.tool_input.file_path // empty')
 content=$(echo "$input" | jq -r '.tool_input.content // .tool_input.new_string // empty')
 case "$path" in
-  */src/server/mcp/forms/*/save.ts|*/src/app/confirmar-acao/*|*/src/server/decisions/*|*.test.ts) exit 0 ;;
+  */src/server/mcp/forms/*/save.ts|*/src/app/confirmar-acao/*|*/src/server/decisions/*|*/src/server/privacy/*|*/src/app/api/ingresso/*/dados/*|*.test.ts) exit 0 ;;
   */src/server/mcp/*|*/src/app/api/*|*/src/app/mcp/*) ;;
   *) exit 0 ;;
 esac
-if echo "$content" | grep -qE 'cancelEvent|removeRegistration|deleteOrganization|confirmPending|ev_fn_cancelar_evento|ev_fn_remover_inscrito|ev_fn_excluir_organizacao|ev_fn_consome_acao_pendente'; then
+if echo "$content" | grep -qE 'cancelEvent|removeRegistration|deleteOrganization|confirmPending|ev_fn_cancelar_evento|ev_fn_remover_inscrito|ev_fn_excluir_organizacao|ev_fn_consome_acao_pendente|deleteData|ev_fn_excluir_dados_titular'; then
   echo "Bloqueado: ação de decisão (D) fora do save.ts do formulário ou de /confirmar-acao (regra 11.20). O modelo não confirma decisões; use abrir_formulario_* ou pedir_confirmacao_por_email." >&2
   exit 2
 fi
