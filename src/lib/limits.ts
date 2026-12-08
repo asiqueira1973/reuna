@@ -107,3 +107,6 @@ export const INSCRITOS_POR_PAGINA = 50;
 export const EXPORTACAO_SEGUNDOS = 300; // link do CSV: 5 min
 export const MENSAGEM_ASSUNTO_MAX = 120;
 export const MENSAGEM_CORPO_MAX = 5000;
+
+// Site institucional (8.11).
+export const COPIADO_MS = 2_000; // "Copiado" no botão de copiar

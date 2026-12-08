@@ -460,12 +460,13 @@ Formulários D e `/confirmar-acao/{token}` para clientes sem formulário.
 
 ### 8.11 Site, documentação e compatibilidade
 `/`, `/docs/conectar`, `/privacidade`, `/termos`; teste manual por cliente (seção 17.1).
-- [ ] Matriz 17.1 preenchida com "ok", "falhou" ou "não testado" e print de cada "ok".
+- [x] Matriz 17.1 preenchida com "ok", "falhou" ou "não testado" e print de cada "ok" (todos "não testado": precisam do endereço público do 8.12; roteiro em `docs/teste-clientes.md`).
 
 ### 8.12 Produção (só com o ok do Alexandre)
 Migrations no Producao 01 pelo `apply_migration`, projeto na Vercel, domínio, Resend, Google OAuth, Turnstile.
 - [ ] Advisors sem alerta crítico em objeto `ev_`; nenhum objeto fora de `ev_` alterado (lista antes e depois).
 - [ ] Projeto na Vercel criado pelo agente (autorizado em 06/12/2026); deploy de produção e domínio só com o ok do Alexandre.
+- [ ] Depois do deploy, roteiro de `docs/teste-clientes.md` rodado em cada cliente e matriz 17.1 atualizada com "ok" (e print), "falhou" ou "não testado".
 
 ---
 
@@ -716,18 +717,18 @@ E-mails: confirmação (com .ics), espera, promoção, pendente de e-mail, cance
 | Offline | não suportado (check-in offline na v2) |
 
 ### 17.1 Matriz de compatibilidade por cliente
-Fonte: `docs/pesquisa/agentes.md` (leitura de documentação em 06/12/2026). **"?" = não confirmado; nenhum cliente foi testado ainda.** O épico 8.11 preenche a coluna "Testado".
+Fonte: `docs/pesquisa/agentes.md` (leitura de documentação em 06/12/2026). **"?" = não confirmado.** A coluna "Testado" foi preenchida no 8.11 (08/12/2026): nenhum cliente pôde ser testado ainda, porque o teste precisa do endereço público e do login Google de produção (8.12). Roteiro e resultado em `docs/teste-clientes.md`; o teste roda logo depois do deploy.
 
 | Cliente | Conector próprio | OAuth | Formulários (MCP Apps) | Celular | Caminho no Eventos | Testado |
 |---|---|---|---|---|---|---|
-| Claude (web, desktop, iOS, Android) | sim | DCR e CIMD | sim, inclusive celular | sim | completo | não |
-| ChatGPT | sim, configurado na web | CIMD (preferido) e DCR | sim | uso depois de conectar ? | completo; plano com MCP completo ? (fontes conflitam) | não |
-| Grok | sim | DCR só por relato; CIMD ? | ? | ? | reserva em texto se não houver formulário | não |
-| Grok Bot | sim | DCR, CIMD e estático | sim, só inline | formulários no celular ? | completo; Brasil ? | não |
-| Muse (Meta) | por relatos | ? | sem evidência | ? | reserva em texto; programa de conectores com revisão | não |
-| Claude Duet | usa os conectores do Claude | herdado | não documentado | ? | o do Claude, se herdar | não |
-| Dots (OpenAI) | plugins compatíveis da conta ? | ? | ? | ? | o do ChatGPT, se herdar; Brasil ? | não |
-| Sem agente | — | — | — | — | página `/e/{slug}` e `/i/{token}` | — |
+| Claude (web, desktop, iOS, Android) | sim | DCR e CIMD | sim, inclusive celular | sim | completo | não testado (8.12) |
+| ChatGPT | sim, configurado na web | CIMD (preferido) e DCR | sim | uso depois de conectar ? | completo; plano com MCP completo ? (fontes conflitam) | não testado (8.12) |
+| Grok | sim | DCR só por relato; CIMD ? | ? | ? | reserva em texto se não houver formulário | não testado (8.12) |
+| Grok Bot | sim | DCR, CIMD e estático | sim, só inline | formulários no celular ? | completo; Brasil ? | não testado (8.12) |
+| Muse (Meta) | por relatos | ? | sem evidência | ? | reserva em texto; programa de conectores com revisão | não testado (8.12) |
+| Claude Duet | usa os conectores do Claude | herdado | não documentado | ? | o do Claude, se herdar | não testado (8.12) |
+| Dots (OpenAI) | plugins compatíveis da conta ? | ? | ? | ? | o do ChatGPT, se herdar; Brasil ? | não testado (8.12) |
+| Sem agente | — | — | — | — | página `/e/{slug}` e `/i/{token}` | não testado (8.12) |
 
 ---
 
