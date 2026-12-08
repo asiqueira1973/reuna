@@ -39,6 +39,9 @@ export type DefinicaoFormulario<S extends z.ZodObject> = {
   // Classe F com prévia (13.4). Sem prévia (conexões, equipe e as decisões D), cliente sem
   // formulário não tem como gravar pelo modelo.
   previa: boolean;
+  // Opcional: dados a mais na prévia sem formulário (ex.: quantas pessoas recebem a mensagem, 10.2).
+  // Falhar aqui não impede a prévia; a gravação confere tudo de novo.
+  previaExtra?: (dados: z.infer<S>, ctx: ToolContext) => Promise<Record<string, unknown>>;
 };
 
 // Valida a entrada do salvar com o schema do formulário; erros por campo, sem valores (20.2).
@@ -153,7 +156,8 @@ export function registrarFormulario<S extends z.ZodObject>(server: McpServer, ct
         }
         if (!confirmar) {
           const token = emitirTokenDePrevia(segredo, ctx.credencial.id, acao, v.dados);
-          return resposta({ ok: true, previa: v.dados, token_previa: token }, c.previaPronta);
+          const extra = def.previaExtra ? await def.previaExtra(v.dados, ctx).catch(() => ({})) : {};
+          return resposta({ ok: true, previa: v.dados, ...extra, token_previa: token }, c.previaPronta);
         }
         const conferencia = conferirTokenDePrevia(segredo, ctx.credencial.id, acao, v.dados, token_previa);
         if (conferencia === "divergente") return erro("previa_divergente");

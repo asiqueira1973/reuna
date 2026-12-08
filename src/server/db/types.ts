@@ -164,6 +164,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ev_mensagens": {
+                  Row: {
+                    "assunto": string,"corpo": string,"criado_em": string,"enviada_por": string,"evento_id": string,"id": string,"publico": Database["public"]['Enums']["ev_publico_mensagem"],"total_destinatarios": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assunto": string,"corpo": string,"criado_em"?: string,"enviada_por": string,"evento_id": string,"id"?: string,"publico": Database["public"]['Enums']["ev_publico_mensagem"],"total_destinatarios": number
+                  }
+                  Update: {
+                    "assunto"?: string,"corpo"?: string,"criado_em"?: string,"enviada_por"?: string,"evento_id"?: string,"id"?: string,"publico"?: Database["public"]['Enums']["ev_publico_mensagem"],"total_destinatarios"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ev_mensagens_enviada_por_fkey"
+      columns: ["enviada_por"]
+isOneToOne: false
+      referencedRelation: "ev_usuarios"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ev_mensagens_evento_id_fkey"
+      columns: ["evento_id"]
+isOneToOne: false
+      referencedRelation: "ev_eventos"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ev_notificacoes": {
                   Row: {
                     "anexo_ics": string | null,"assunto": string,"chave_idempotencia": string,"corpo_html": string | null,"corpo_texto": string | null,"criado_em": string,"email": string,"enviada_em": string | null,"erro": string | null,"id": string,"inscricao_id": string | null,"organizacao_id": string | null,"remetente_nome": string | null,"reply_to": string | null,"situacao": Database["public"]['Enums']["ev_situacao_notificacao"],"tentativas": number,"tipo": string
@@ -345,6 +371,11 @@ isOneToOne: false
             "ev_fn_aceita_convite":
 { Args: { "p_token_hash": string,"p_usuario": string }; Returns: string
                            },
+"ev_fn_adicionar_inscrito":
+{ Args: { "p_email": string,"p_evento": string,"p_nome": string,"p_organizacao": string,"p_respostas": Json,"p_trilha_origem": string,"p_usuario": string }; Returns: {
+              "inscricao_id": string,"nova": boolean,"posicao": number,"situacao": string,"token": string
+            }[]
+                           },
 "ev_fn_cancela_convite":
 { Args: { "p_convite": string,"p_organizacao": string,"p_usuario": string }; Returns: undefined
                            },
@@ -482,6 +513,9 @@ isOneToOne: false
               "inscricao_id": string,"token": string
             }[]
                            },
+"ev_fn_registra_mensagem":
+{ Args: { "p_assunto": string,"p_corpo": string,"p_evento": string,"p_organizacao": string,"p_publico": string,"p_trilha_origem": string,"p_usuario": string }; Returns: Json
+                           },
 "ev_fn_registra_trilha":
 { Args: { "p_ator_tipo": string,"p_ator_usuario": string,"p_dados"?: Json,"p_evento": string,"p_inscricao": string,"p_organizacao": string,"p_origem": string,"p_tipo": string }; Returns: number
                            },
@@ -513,7 +547,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "ev_cancelada_por": "participante"|"organizacao"|"evento_cancelado","ev_formato": "presencial"|"online","ev_origem_inscricao": "agente"|"pagina"|"equipe","ev_papel": "administrador"|"organizador"|"recepcao","ev_situacao_evento": "rascunho"|"publicado"|"cancelado"|"encerrado","ev_situacao_inscricao": "pendente_email"|"confirmada"|"lista_espera"|"cancelada"|"expirada","ev_situacao_notificacao": "pendente"|"enviada"|"falhou","ev_tipo_cliente": "dcr"|"cimd","ev_tipo_pergunta": "texto_curto"|"escolha_unica"|"sim_nao","ev_visibilidade": "publico"|"nao_listado"
+            "ev_cancelada_por": "participante"|"organizacao"|"evento_cancelado","ev_formato": "presencial"|"online","ev_origem_inscricao": "agente"|"pagina"|"equipe","ev_papel": "administrador"|"organizador"|"recepcao","ev_publico_mensagem": "todos"|"confirmados"|"lista_espera"|"presentes"|"ausentes","ev_situacao_evento": "rascunho"|"publicado"|"cancelado"|"encerrado","ev_situacao_inscricao": "pendente_email"|"confirmada"|"lista_espera"|"cancelada"|"expirada","ev_situacao_notificacao": "pendente"|"enviada"|"falhou","ev_tipo_cliente": "dcr"|"cimd","ev_tipo_pergunta": "texto_curto"|"escolha_unica"|"sim_nao","ev_visibilidade": "publico"|"nao_listado"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -629,7 +663,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "ev_cancelada_por": ["participante", "organizacao", "evento_cancelado"],"ev_formato": ["presencial", "online"],"ev_origem_inscricao": ["agente", "pagina", "equipe"],"ev_papel": ["administrador", "organizador", "recepcao"],"ev_situacao_evento": ["rascunho", "publicado", "cancelado", "encerrado"],"ev_situacao_inscricao": ["pendente_email", "confirmada", "lista_espera", "cancelada", "expirada"],"ev_situacao_notificacao": ["pendente", "enviada", "falhou"],"ev_tipo_cliente": ["dcr", "cimd"],"ev_tipo_pergunta": ["texto_curto", "escolha_unica", "sim_nao"],"ev_visibilidade": ["publico", "nao_listado"]
+            "ev_cancelada_por": ["participante", "organizacao", "evento_cancelado"],"ev_formato": ["presencial", "online"],"ev_origem_inscricao": ["agente", "pagina", "equipe"],"ev_papel": ["administrador", "organizador", "recepcao"],"ev_publico_mensagem": ["todos", "confirmados", "lista_espera", "presentes", "ausentes"],"ev_situacao_evento": ["rascunho", "publicado", "cancelado", "encerrado"],"ev_situacao_inscricao": ["pendente_email", "confirmada", "lista_espera", "cancelada", "expirada"],"ev_situacao_notificacao": ["pendente", "enviada", "falhou"],"ev_tipo_cliente": ["dcr", "cimd"],"ev_tipo_pergunta": ["texto_curto", "escolha_unica", "sim_nao"],"ev_visibilidade": ["publico", "nao_listado"]
           }
         }
 } as const
