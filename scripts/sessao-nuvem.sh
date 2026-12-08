@@ -16,6 +16,13 @@ done
 if ! docker info >/dev/null 2>&1; then
   (dockerd >/tmp/dockerd.log 2>&1 &)
   for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
+  # Máquina retomada: um containerd que sobrou da sessão anterior trava o dockerd. Limpa e tenta de novo.
+  if ! docker info >/dev/null 2>&1; then
+    pkill dockerd || true; pkill containerd || true; sleep 2
+    rm -f /var/run/docker.pid /run/containerd/containerd.pid /var/run/docker.sock
+    (dockerd >/tmp/dockerd.log 2>&1 &)
+    for _ in $(seq 1 40); do docker info >/dev/null 2>&1 && break; sleep 1; done
+  fi
   docker info >/dev/null 2>&1 || { echo "sessao-nuvem: o Docker não subiu (veja /tmp/dockerd.log)." >&2; exit 1; }
 fi
 

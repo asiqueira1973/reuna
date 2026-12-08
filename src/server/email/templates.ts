@@ -122,3 +122,31 @@ export function mensagemOrganizador(e: EventoDoEmail, assunto: string, corpo: st
     texto: [...paragrafos, `${COPY_EMAIL.botaoEvento}: ${urlEvento}`, c.cancelar, rodape].join("\n\n"),
   };
 }
+
+// Evento cancelado pela organização (12; 8.9). Recebe: o evento e o motivo (texto de terceiros,
+// escapado pelo layout). Sem link: o evento saiu do ar; a resposta vai à organização (reply-to).
+export function eventoCancelado(e: EventoDoEmail, motivo: string) {
+  const c = COPY_EMAIL.eventoCancelado;
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.organizacao, e.titulo), c.motivo(motivo)], null, [c.duvida]);
+}
+
+// Inscrição removida pela organização (5; 8.9). Recebe: o evento, o link da página e o motivo
+// (opcional, texto de terceiros).
+export function inscricaoRemovida(e: EventoDoEmail, urlEvento: string, motivo: string | null) {
+  const c = COPY_EMAIL.inscricaoRemovida;
+  return emailDeInscricao(e, c.assunto(e.titulo), [c.corpo(e.organizacao, e.titulo), ...(motivo ? [c.motivo(motivo)] : [])], { texto: COPY_EMAIL.botaoEvento, url: urlEvento }, [c.duvida]);
+}
+
+// Pedido de decisão D por e-mail (13.4, 13.5): vai só a quem pediu, com o link /confirmar-acao.
+// Recebe: a organização, o resumo da ação e o link (15 min).
+export function confirmarAcao(p: { organizacao: string; resumo: string; url: string }) {
+  const c = COPY_EMAIL.confirmarAcao;
+  const assunto = c.assunto(p.organizacao);
+  const corpo = c.corpo(p.resumo);
+  const rodape = COPY_EMAIL.rodape(p.organizacao);
+  return {
+    assunto,
+    html: layout(assunto, [corpo], { texto: c.botao, url: p.url }, [c.validade], rodape),
+    texto: `${corpo}\n\n${c.botao}: ${p.url}\n\n${c.validade}\n\n${rodape}`,
+  };
+}

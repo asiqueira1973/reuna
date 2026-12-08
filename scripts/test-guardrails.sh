@@ -63,6 +63,9 @@ caso "leitura da trilha (permitido)" guard-audit.sh 0 "$P/src/server/x.ts" "db.f
 caso "ferramenta do modelo cancelando evento" guard-decisoes.sh 2 "$P/src/server/mcp/tools/eventos.ts" 'await cancelEvent(id, ator)'
 caso "rota de API removendo inscrito" guard-decisoes.sh 2 "$P/src/app/api/x/route.ts" 'await removeRegistration(id)'
 caso "rota do MCP chamando a função do banco" guard-decisoes.sh 2 "$P/src/app/mcp/route.ts" "db.rpc('ev_fn_cancelar_evento', {})"
+caso "ferramenta do modelo excluindo organização" guard-decisoes.sh 2 "$P/src/server/mcp/decisoes.ts" 'await deleteOrganization(u, o, "web")'
+caso "ferramenta confirmando pedido D" guard-decisoes.sh 2 "$P/src/server/mcp/decisoes.ts" 'await confirmPending(token, u)'
+caso "rota de API removendo pelo banco" guard-decisoes.sh 2 "$P/src/app/api/x/route.ts" "db().rpc(\"ev_fn_remover_inscrito\", {})"
 caso "save.ts do formulário (permitido)" guard-decisoes.sh 0 "$P/src/server/mcp/forms/cancelar_evento/save.ts" 'await cancelEvent(id, ator)'
 caso "página /confirmar-acao (permitido)" guard-decisoes.sh 0 "$P/src/app/confirmar-acao/[token]/route.ts" 'await cancelEvent(id, ator)'
 

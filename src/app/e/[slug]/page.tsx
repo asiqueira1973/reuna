@@ -53,7 +53,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function Chamada({ e, estado }: { e: EventoPublico; estado: EstadoPublico }) {
   switch (estado.tipo) {
     case "cancelado":
-      return <p className={`${styles.notice} ${styles.cancelado}`}>{COPY_EVENTO.cancelado}</p>;
+      // O motivo é o que a organização escreveu ao cancelar (11.19); vai como texto, sem markdown.
+      return (
+        <p className={`${styles.notice} ${styles.cancelado}`}>
+          {COPY_EVENTO.cancelado}
+          {e.motivo_cancelamento ? ` ${COPY_EVENTO.motivo(e.motivo_cancelamento)}` : null}
+        </p>
+      );
     case "encerrado":
       return <p className={styles.notice}>{COPY_EVENTO.encerrado}</p>;
     case "fechado":

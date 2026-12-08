@@ -53,6 +53,15 @@ export function isLoginErrorCode(v: unknown): v is LoginErrorCode {
 
 // Mensagens dos códigos de erro das rotas e do banco (seção 13.1: {codigo, mensagem}).
 export const ERROS: Record<string, string> = {
+  evento_nao_cancelavel: "Só dá para cancelar um evento publicado que ainda não terminou.",
+  motivo_invalido: "Escreva o motivo (até 500 caracteres): ele vai no e-mail aos inscritos.",
+  confirmacao_nao_confere: "Digite o endereço exatamente como aparece, para confirmar.",
+  organizacao_com_eventos: "A organização tem evento publicado em andamento. Cancele esses eventos antes (os inscritos recebem o motivo) e tente de novo.",
+  acao_vencida: "Este link venceu (vale 15 minutos). Peça de novo pela conversa.",
+  acao_usada: "Este link já foi usado.",
+  acao_invalida: "Este link não existe. Confira se copiou o endereço inteiro ou peça de novo pela conversa.",
+  outro_usuario: "Este link é de outra pessoa. Entre com a conta Google que fez o pedido.",
+  informe_inscricao: "Diga qual inscrição remover (o id vem de listar_inscricoes).",
   limite_mensagens: "Este evento já recebeu 5 mensagens nas últimas 24 horas. Tente mais tarde.",
   sem_destinatarios: "Ninguém nesse público. Escolha outro.",
   email_invalido_inscrito: "Informe um e-mail válido.",
@@ -151,6 +160,24 @@ export const PAPEL_ROTULO: Record<"administrador" | "organizador" | "recepcao", 
 
 // E-mails (seção 15). Remetente "{organização} via {produto}".
 export const COPY_EMAIL = {
+  eventoCancelado: {
+    assunto: (evento: string) => `Evento cancelado: ${evento}`,
+    corpo: (org: string, evento: string) => `${org} cancelou ${evento}. Sua inscrição foi cancelada; você não precisa fazer nada.`,
+    motivo: (m: string) => `Motivo informado pela organização: ${m}`,
+    duvida: "Dúvidas? Responda este e-mail para falar com a organização.",
+  },
+  inscricaoRemovida: {
+    assunto: (evento: string) => `Inscrição cancelada: ${evento}`,
+    corpo: (org: string, evento: string) => `${org} cancelou a sua inscrição em ${evento}.`,
+    motivo: (m: string) => `Motivo informado pela organização: ${m}`,
+    duvida: "Dúvidas? Responda este e-mail para falar com a organização.",
+  },
+  confirmarAcao: {
+    assunto: (org: string) => `Confirme o pedido em ${org}`,
+    corpo: (resumo: string) => `Pela conversa, você pediu: ${resumo}. Nada acontece até você confirmar pelo botão.`,
+    botao: "Revisar e confirmar",
+    validade: "O link vale 15 minutos e só funciona com a conta Google que fez o pedido. Se não foi você, ignore este e-mail.",
+  },
   conviteMembro: {
     assunto: (org: string) => `Convite para a equipe de ${org}`,
     corpo: (quem: string, org: string, papel: string) => `${quem} convidou você para a equipe de ${org} no ${NOME_PRODUTO}, como ${papel}.`,
@@ -250,6 +277,28 @@ export const COPY_CONFIRMAR = {
   botao: "Confirmar inscrição",
   indisponivel: "Link indisponível",
   verEvento: "Ver o evento",
+};
+
+// Página /confirmar-acao/{token} (13.5): decisão D pedida por um cliente sem formulário.
+export const COPY_ACAO = {
+  titulo: "Confirmar pedido",
+  pedido: (resumo: string) => `Pela conversa, você pediu para ${resumo}.`,
+  aviso: "Não dá para desfazer.",
+  botao: "Confirmar",
+  indisponivel: "Link indisponível",
+  feito: {
+    cancelar_evento: "Evento cancelado. Os inscritos vão receber um e-mail com o motivo.",
+    remover_inscrito: "Inscrição removida. A pessoa vai receber um e-mail.",
+    excluir_organizacao: "Organização excluída. Ela saiu do ar e as conexões dela deixaram de valer.",
+  } as Record<string, string>,
+  feitoTitulo: "Pronto",
+  enviado: (email: string) => `Mandei para ${email} um link que vale 15 minutos. Nada acontece até a pessoa abrir o link, entrar com a mesma conta Google e confirmar.`,
+  voltar: "Pode voltar para a conversa.",
+  resumo: {
+    cancelar_evento: (titulo: string, n: number) => `cancelar o evento "${titulo}" e avisar ${n} ${n === 1 ? "pessoa" : "pessoas"} por e-mail`,
+    remover_inscrito: (nome: string, titulo: string) => `remover a inscrição de ${nome} em "${titulo}"`,
+    excluir_organizacao: (org: string) => `excluir a organização ${org}`,
+  },
 };
 
 // Página /novo-ingresso/{token} (6.2): o botão gera o ingresso novo (o GET só mostra).
@@ -371,6 +420,7 @@ export const COPY_EVENTO = {
   inscricoesFechadas: "Inscrições encerradas.",
   inscricoesAbrem: (quando: string) => `As inscrições abrem em ${quando}.`,
   cancelado: "Este evento foi cancelado.",
+  motivo: (m: string) => `Motivo: ${m}`,
   encerrado: "Este evento já aconteceu.",
   fuso: (rotulo: string) => rotulo,
   quando: "Quando",
@@ -464,6 +514,7 @@ export const COPY_MCP = {
     listar_inscricoes: "Inscritos do evento",
     ver_inscricao: "Ver inscrição",
     exportar_inscricoes: "Exportar inscritos",
+    pedir_confirmacao_por_email: "Pedir confirmação por e-mail",
     listar_mensagens: "Mensagens enviadas",
     resumo_do_evento: "Resumo do evento",
     historico_do_evento: "Histórico do evento",
@@ -480,6 +531,7 @@ export const COPY_MCP = {
     desfazer_checkin: `Desfaz o check-in de uma inscrição (por engano), até 24 horas depois. Passe o id da inscrição, que vem do registrar_checkin. ${AVISO_TERCEIROS}`,
     listar_inscricoes: `Lista os inscritos de um evento da organização (passe o slug ou o id), 50 por página, por ordem de chegada. Filtros: situacao (ativas, o padrão; confirmada, lista_espera, pendente_email, cancelada, expirada), checkin (true ou false) e texto (nome ou e-mail). A recepção vê só nome, situação e check-in. ${AVISO_TERCEIROS}`,
     ver_inscricao: `Mostra uma inscrição da organização pelo id (de listar_inscricoes): dados, respostas às perguntas e o histórico (quem fez o quê e quando). ${AVISO_TERCEIROS}`,
+    pedir_confirmacao_por_email: `Para cancelar evento, remover inscrito ou excluir a organização quando o formulário não aparece: manda à própria pessoa um e-mail com um link de 15 minutos; ela confirma na página, logada. Você não confirma nada e nada muda antes do clique dela. Diga isso à pessoa. Ações: cancelar_evento (evento e motivo, que vai aos inscritos), remover_inscrito (inscricao, de listar_inscricoes, e motivo opcional), excluir_organizacao (só administrador).`,
     exportar_inscricoes: `Gera o CSV dos inscritos de um evento (passe o slug ou o id; filtro opcional de situação) e devolve um link que vale 5 minutos, para a pessoa baixar. Entregue o link à pessoa; não abra nem resuma o arquivo.`,
     listar_mensagens: `Lista as mensagens já enviadas aos inscritos de um evento (passe o slug ou o id): público, assunto, total de destinatários, quando e quem mandou. ${AVISO_TERCEIROS}`,
     resumo_do_evento: `Resume um evento da organização (passe o slug ou o id): confirmados, lista de espera, pendentes, check-ins e vagas restantes. ${AVISO_TERCEIROS}`,
@@ -632,6 +684,33 @@ export const COPY_MCP = {
       aviso: "A página sai do ar e as inscrições fecham.",
       botao: "Despublicar",
       resumo: "Evento voltou a rascunho; a página saiu do ar.",
+    },
+    cancelar_evento: {
+      titulo: "Cancelar evento",
+      descricao: `Abre o formulário para cancelar um evento publicado da organização (passe o slug e, se a pessoa disse, o motivo). Todos os inscritos recebem um e-mail com o motivo; não dá para desfazer. Só quem organiza confirma, no formulário, digitando o endereço do evento. ${AVISO_TERCEIROS}`,
+      evento: "Evento",
+      motivo: "Motivo (vai no e-mail aos inscritos)",
+      confirmacao: (slug: string) => `Para confirmar, digite ${slug}`,
+      aviso: (n: number) => `${n} ${n === 1 ? "pessoa inscrita vai" : "pessoas inscritas vão"} receber um e-mail com o motivo. Não dá para desfazer.`,
+      botao: (n: number) => (n ? `Cancelar e avisar ${n}` : "Cancelar evento"),
+      resumo: (n: number) => `Evento cancelado; ${n} ${n === 1 ? "pessoa recebe" : "pessoas recebem"} o aviso por e-mail.`,
+    },
+    remover_inscrito: {
+      titulo: "Remover inscrito",
+      descricao: `Abre o formulário para a organização cancelar a inscrição de uma pessoa (passe o id da inscrição, de listar_inscricoes, e o motivo, se houver). A pessoa recebe um e-mail; se ela ocupava vaga, a próxima da espera entra. Não dá para desfazer. Só quem organiza confirma, no formulário. ${AVISO_TERCEIROS}`,
+      inscricao: "Inscrição",
+      motivo: "Motivo (opcional, vai no e-mail à pessoa)",
+      aviso: "A pessoa recebe um e-mail. Se ocupava vaga, a próxima da lista de espera entra. Não dá para desfazer.",
+      botao: "Remover inscrição",
+      resumo: "Inscrição removida; a pessoa recebe um e-mail.",
+    },
+    excluir_organizacao: {
+      titulo: "Excluir organização",
+      descricao: `Abre o formulário para excluir a organização desta conexão. Só administradores. Precisa estar sem evento publicado em andamento (cancele antes). A organização sai do ar, as conexões dela deixam de valer e os dados são apagados em 30 dias. Só quem administra confirma, no formulário, digitando o endereço da organização. ${AVISO_TERCEIROS}`,
+      confirmacao: (slug: string) => `Para confirmar, digite ${slug}`,
+      aviso: "A página da organização sai do ar, as conexões e convites deixam de valer e os dados são apagados em 30 dias. Não dá para desfazer.",
+      botao: "Excluir organização",
+      resumo: "Organização excluída.",
     },
     adicionar_inscrito: {
       titulo: "Adicionar inscrito",

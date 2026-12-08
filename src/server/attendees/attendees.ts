@@ -8,7 +8,7 @@ import { COPY_CSV } from "@/lib/copy";
 import { noFuso } from "@/lib/datas";
 import { INSCRITOS_POR_PAGINA, type Papel } from "@/lib/limits";
 import { db } from "@/server/db/client";
-import { enqueue } from "@/server/email/outbox";
+import { enqueueMany } from "@/server/email/outbox";
 import { mensagemOrganizador } from "@/server/email/templates";
 import { errorCode } from "@/server/error-code";
 import { findOrgEvent, invalidar, tagEvento, tagOrganizacao, type Evento } from "@/server/events/events";
@@ -224,12 +224,11 @@ export async function sendMessage(
   const e = await eventWithOrg(eventoId);
   if (!e || !destinatarios.length) return destinatarios.length;
   const email = mensagemOrganizador(dadosDoEmail(e), m.assunto.trim(), m.corpo.trim(), urlEvento(e.slug));
-  for (const d of destinatarios) {
-    await enqueue({
-      tipo: "mensagem_organizador", email: d.email, chave: `mensagem:${r.mensagem_id}:${d.inscricao_id}`, assunto: email.assunto, html: email.html, texto: email.texto,
-      inscricaoId: d.inscricao_id, organizacaoId: e.organizacao_id, replyTo: e.organizacao.email_contato, fromName: e.organizacao.nome,
-    });
-  }
+  // Todos de uma vez na fila (lotes de 100): a mensagem já foi registrada.
+  await enqueueMany(destinatarios.map((d) => ({
+    tipo: "mensagem_organizador", email: d.email, chave: `mensagem:${r.mensagem_id}:${d.inscricao_id}`, assunto: email.assunto, html: email.html, texto: email.texto,
+    inscricaoId: d.inscricao_id, organizacaoId: e.organizacao_id, replyTo: e.organizacao.email_contato, fromName: e.organizacao.nome,
+  })));
   return destinatarios.length;
 }
 
