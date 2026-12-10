@@ -26,7 +26,7 @@ npm run verify
 | `npm run test:db` | pgTAP em `supabase/tests/` contra o Supabase local |
 
 ## Variáveis de ambiente
-Lista em [.env.example](.env.example) (seção 18 do spec). Segredos reais só na Vercel.
+Lista em [.env.example](.env.example) (seção 18 do spec). Segredos reais só na Vercel. `OPERADOR_NOME` e `OPERADOR_CONTATO` aparecem no rodapé e nas páginas de privacidade e termos; sem eles, as legais avisam que são modelo.
 
 ## Banco
 Supabase "Producao 01", compartilhado com outros apps: todo objeto leva o prefixo `ev_`. Localmente, migrations em `supabase/migrations/`; no remoto, só por `apply_migration` com o ok do responsável.
@@ -35,6 +35,7 @@ Supabase "Producao 01", compartilhado com outros apps: todo objeto leva o prefix
 - [spec.md](spec.md) — especificação
 - [DOCUMENTACAO-TECNICA.md](DOCUMENTACAO-TECNICA.md) — como o sistema ficou
 - [docs/ambiente-nuvem.md](docs/ambiente-nuvem.md) — teste do ambiente da nuvem
+- [docs/teste-clientes.md](docs/teste-clientes.md) — roteiro do teste em cada IA (matriz 17.1)
 - [plans/](plans) — plano de cada épico
 
 Licença: MIT.

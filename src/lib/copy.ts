@@ -25,13 +25,6 @@ export const COPY_FORMULARIO = {
   somenteLeitura: "Só leitura",
 };
 
-// Página inicial provisória do esqueleto (épico 8.0); o site de verdade vem no 8.11.
-export const COPY_INICIO = {
-  titulo: "Eventos gratuitos, dentro da sua IA.",
-  subtitulo: "Crie o evento, receba inscrições, mande avisos e faça o check-in conversando com o Claude, o ChatGPT ou o Grok.",
-  emConstrucao: "Em construção.",
-};
-
 // Entrar com Google (seção 6.1). Os códigos de erro chegam pela URL (/entrar?erro=...).
 export const COPY_LOGIN = {
   botao: "Entrar com Google",
@@ -811,4 +804,299 @@ export const COPY_MCP = {
 export const COPY_CSV = {
   situacao: { confirmada: "confirmada", lista_espera: "lista de espera", pendente_email: "esperando confirmar o e-mail", cancelada: "cancelada", expirada: "expirada" } as Record<string, string>,
   origem: { agente: "assistente", pagina: "página", equipe: "equipe" } as Record<string, string>,
+};
+
+// Site institucional (épico 8.11; seções 10.1, 16 e 20): página inicial, como conectar e as páginas
+// legais. As telas da inicial usam dados fictícios. As legais são modelos: `nome` é quem opera a
+// instância (OPERADOR_NOME) e `contato` o canal de privacidade (OPERADOR_CONTATO ou ADMIN_EMAIL);
+// sem eles (nulos), o texto fala de "quem hospeda esta instância".
+const QUEM_HOSPEDA = "quem hospeda esta instância";
+const instancia = (nome: string | null) =>
+  nome ? `Esta instância do ${NOME_PRODUTO} é operada por ${nome}.` : `Esta instância do ${NOME_PRODUTO} é operada por ${QUEM_HOSPEDA}.`;
+
+export const COPY_SITE = {
+  rodape: {
+    secoes: "Seções",
+    navegacao: "Links do site",
+    comoFunciona: "Como funciona",
+    participante: "Para quem participa",
+    perguntas: "Perguntas",
+    conectar: "Conectar",
+    frase: "Eventos gratuitos dentro da sua IA. Código aberto, licença MIT.",
+    operadoPor: (nome: string) => `Operado por ${nome}`,
+    privacidade: "Privacidade",
+    termos: "Termos",
+    codigo: "Código",
+  },
+  copiar: "Copiar",
+  copiado: "Copiado",
+  inicio: {
+    metaTitulo: `${NOME_PRODUTO} — eventos gratuitos dentro da sua IA`,
+    metaDescricao: "Crie o evento, receba inscrições, mande avisos e faça o check-in conversando com o Claude, o ChatGPT ou o Grok. Sem painel, sem planilha.",
+    kicker: "Eventos gratuitos · dentro da sua IA",
+    titulo: ["Do convite à porta,", "numa conversa."],
+    subtitulo: "Crie o evento, receba inscrições, mande avisos e faça o check-in conversando com o Claude, o ChatGPT ou o Grok. Quem não usa IA se inscreve por uma página simples.",
+    conectar: "Conectar na sua IA",
+    comoFunciona: "Como funciona",
+    assistentes: "Feito para o Claude, o ChatGPT e o Grok, no computador e no celular.",
+    numeros: ["Lista de espera automática", "Ingresso com QR de uso único", "Avisos aos inscritos por e-mail", "Código aberto, licença MIT"],
+    conversa: {
+      topo: "Conversa com a IA",
+      pedido: "Cria um meetup de IA no dia 20 de dezembro, às 19h, no auditório da Rua Augusta, 80 vagas, com lista de espera.",
+      usou: "Usou abrir_formulario_evento",
+      widget: `${NOME_PRODUTO} · Novo evento`,
+      campos: [
+        ["Título", "Meetup de IA — dezembro"],
+        ["Quando", "20 de dezembro de 2026, 19h às 21h"],
+        ["Onde", "Auditório · Rua Augusta, 1200, São Paulo"],
+        ["Vagas", "80, com lista de espera"],
+      ] as [string, string][],
+      nota: "Nada é gravado até você clicar.",
+      botao: "Salvar",
+      resposta: "Rascunho criado. Quando quiser, é só pedir para publicar: eu abro o formulário com o que falta conferir.",
+      caixa: "Pergunte qualquer coisa",
+    },
+    comoFuncionaSecao: {
+      rotulo: "Como funciona",
+      titulo: "Três passos, nenhum painel.",
+      passos: [
+        { titulo: "Conecte uma vez", texto: `Adicione o ${NOME_PRODUTO} como conector na sua IA e entre com o Google. Para organizar, crie a sua organização na mesma tela.` },
+        { titulo: "Peça o que precisa", texto: "Criar, publicar, mudar a data, mandar um lembrete, ver quem vem. A IA abre um formulário já preenchido; nada é gravado até você clicar." },
+        { titulo: "Receba na porta", texto: "Cada inscrito recebe um ingresso com QR. A recepção lê os QRs pelo celular, ou marca por nome quando alguém esqueceu o telefone." },
+      ],
+    },
+    fluxo: {
+      rotulo: "Um evento do começo ao fim",
+      titulo: "Tudo o que um meetup pede, sem sair da conversa.",
+      lead: "A lista de espera anda sozinha quando alguém cancela, e quem sobe recebe o ingresso por e-mail. Você só acompanha.",
+      etapas: ["Acompanhe as inscrições", "Avise os inscritos", "Libere a entrada"],
+      resumo: {
+        pedido: "Como está o meetup?",
+        usou: "Usou resumo_do_evento",
+        titulo: "Meetup de IA — dezembro",
+        numeros: [["78", "confirmados"], ["5", "na espera"], ["2", "pendentes"], ["0", "vagas"]] as [string, string][],
+        linhas: [["Ana Souza", "confirmada"], ["Bruno Lima", "confirmada"], ["Carla Dias", "espera · 1ª"]] as [string, string][],
+      },
+      mensagem: {
+        pedido: "Manda um lembrete aos confirmados: começa às 19h, chegue 15 minutos antes.",
+        usou: "Usou abrir_formulario_mensagem",
+        widget: `${NOME_PRODUTO} · Mensagem aos inscritos`,
+        campos: [["Para", "Confirmados (78)"], ["Assunto", "Amanhã, 19h: Meetup de IA"]] as [string, string][],
+        corpo: "Oi! Começamos às 19h em ponto. Chegue 15 minutos antes e tenha o QR do ingresso à mão.",
+        botao: "Enviar para 78",
+      },
+      checkin: {
+        camera: "Câmera lendo QR",
+        faixa: "Entrada liberada · Ana Souza",
+        busca: "Buscar por nome",
+      },
+    },
+    participante: {
+      rotulo: "Para quem participa",
+      titulo: "Inscrição em um pedido ou em uma página.",
+      itens: [
+        "Pela IA: \"me inscreve no meetup de IA\". O formulário mostra o que a organização vai receber antes de você confirmar.",
+        "Sem IA: a página do evento pede nome e e-mail e manda um link para confirmar. Não precisa criar conta.",
+        "O ingresso chega por e-mail, com o QR e o convite para a agenda. Lotou? Você entra na lista de espera e sobe sozinho.",
+        "Cancelar, baixar ou excluir os seus dados fica a um pedido, ou a um link no próprio ingresso.",
+      ],
+      ingresso: {
+        evento: "Meetup de IA — dezembro",
+        quando: "20 de dezembro de 2026, 19h",
+        onde: "Rua Augusta, 1200, São Paulo",
+        nome: "Ana Souza",
+        situacao: "Confirmada",
+        qr: "QR de exemplo, não é um ingresso",
+      },
+    },
+    pecaAssim: {
+      rotulo: "Peça assim",
+      titulo: "Pedidos para copiar e colar.",
+      lead: "Escreva do seu jeito; estes são só pontos de partida.",
+      grupos: [
+        { titulo: "Para organizar", perguntas: [
+          "Cria um meetup de IA no dia 20 de dezembro, às 19h, 80 vagas, com lista de espera.",
+          "Publica o meetup e me dá o link para divulgar.",
+          "Muda o meetup para as 19h30 e avisa os inscritos.",
+          "Quantos confirmados e quantos na espera?",
+        ] },
+        { titulo: "Na véspera e no dia", perguntas: [
+          "Manda um lembrete aos confirmados: chegue 15 minutos antes.",
+          "Me dá o link do check-in para a recepção.",
+          "Faz o check-in da Ana Souza, ela esqueceu o celular.",
+          "Quantos vieram?",
+        ] },
+        { titulo: "Para participar", perguntas: [
+          "Tem evento de IA em São Paulo este mês?",
+          "Me inscreve no meetup de IA.",
+          "Mostra o meu ingresso.",
+          "Cancela a minha inscrição no meetup.",
+        ] },
+      ],
+    },
+    paraQuem: {
+      titulo: "Para quem é",
+      itens: ["Meetups, workshops, palestras e encontros de comunidade", "Eventos gratuitos, presenciais ou online, com data única", "Organizações pequenas, com uma equipe de organizadores e recepção"],
+    },
+    naoFaz: {
+      titulo: "O que não faz (ainda)",
+      itens: ["Venda de ingressos e pagamento", "Eventos recorrentes ou com várias sessões", "Check-in sem internet", "Vitrine de eventos na web: o evento nasce fora das buscas e só aparece nelas se você marcar como público"],
+    },
+    conectarSecao: {
+      rotulo: "Conectar",
+      titulo: "Um endereço, e pronto.",
+      passos: [
+        "Copie o endereço acima.",
+        "Na sua IA, adicione um conector personalizado com esse endereço.",
+        "Entre com o Google e escolha o que o conector pode fazer: participar de eventos e, se quiser, organizar.",
+      ],
+      link: "Passo a passo no Claude, no ChatGPT e no Grok",
+    },
+    faq: {
+      rotulo: "Perguntas frequentes",
+      itens: [
+        { p: "Quanto custa?", r: `O ${NOME_PRODUTO} é gratuito e de código aberto. Ele é feito para eventos gratuitos; não vende ingressos.` },
+        { p: "Preciso de um plano pago da IA?", r: "Depende do assistente. No Claude, todo plano aceita conectores, e o gratuito aceita um conector próprio. No ChatGPT e no Grok, as regras mudam por plano: veja o passo a passo." },
+        { p: "A IA pode fazer algo sem eu ver?", r: "Criar, publicar, mandar mensagem e se inscrever abrem um formulário que você confere e confirma; onde não há formulário, a IA mostra uma prévia e só grava depois que você concorda. Cancelar evento, remover inscrito e excluir dados nunca são confirmados pela IA: sem formulário, o link de confirmação chega ao seu e-mail." },
+        { p: "Quem vê os dados de quem se inscreve?", r: "Só a organização do evento: nome, e-mail e as respostas. A recepção vê só o nome. Os dados são anonimizados 12 meses depois do evento." },
+        { p: "E quem não usa IA?", r: "Se inscreve pela página do evento, sem criar conta, e recebe o ingresso por e-mail como todo mundo." },
+        { p: "Um robô pode lotar o meu evento?", r: "Inscrição pela IA exige uma conta Google; pela página, confirmação do e-mail e uma verificação anti-robô. Quem não confirma em 30 minutos perde a vaga." },
+      ],
+    },
+  },
+  docs: {
+    conectar: {
+      titulo: "Conectar na sua IA",
+      meta: `Como conectar o ${NOME_PRODUTO} no Claude, no ChatGPT, no Grok e no Claude Code, com exemplos de pedidos.`,
+      intro: (url: string) => `O ${NOME_PRODUTO} é um conector MCP. O endereço desta instância é ${url}. A conexão pede login com o Google e, na primeira vez, a escolha do que o conector pode fazer.`,
+      secoes: (url: string) => [
+        { titulo: "No Claude (web, computador e celular)", paragrafos: [
+          "No claude.ai, abra Configurações → Conectores → Adicionar conector personalizado.",
+          `Dê o nome ${NOME_PRODUTO} e cole o endereço: ${url}.`,
+          "Clique em Conectar, entre com a sua conta Google e escolha o que o conector pode fazer. Pronto: ele aparece na conversa, também no app do celular.",
+          "Os formulários (criar evento, publicar, mandar mensagem, se inscrever) aparecem dentro do chat. Nada é gravado até você clicar.",
+        ] },
+        { titulo: "No ChatGPT", paragrafos: [
+          "No chatgpt.com, abra Configurações → Apps e conectores. Em Avançado, ligue o modo desenvolvedor, se o seu plano pedir.",
+          `Crie um conector com o endereço ${url} e autenticação OAuth.`,
+          "Entre com o Google, escolha o que o conector pode fazer e use na conversa.",
+          "Os planos do ChatGPT mudam o que um conector pode fazer. Se a escrita não aparecer, confira o plano da sua conta.",
+        ] },
+        { titulo: "No Grok", paragrafos: [
+          `Nas configurações de conectores do Grok, adicione um conector MCP remoto com o endereço ${url}.`,
+          "Entre com a sua conta Google e escolha o que o conector pode fazer.",
+          "Se os formulários não aparecerem, o conector usa os caminhos de reserva descritos abaixo.",
+        ] },
+        { titulo: "No Claude Code", paragrafos: [
+          "No terminal:",
+          "Depois, dentro do Claude Code, rode /mcp e escolha autenticar: o navegador abre o login com o Google.",
+          "O Claude Code não mostra formulários: veja abaixo o que muda.",
+        ], codigo: `claude mcp add --transport http ${NOME_PRODUTO.toLowerCase()} ${url}` },
+        { titulo: "Sem formulários no chat", paragrafos: [
+          "Criar e editar (evento, inscrição, mensagem): a IA mostra uma prévia do que vai ser gravado e só grava depois que você concorda na conversa.",
+          "Cancelar evento, remover inscrito, excluir a organização e excluir os seus dados: nenhuma IA confirma sozinha. Você recebe um link por e-mail e confirma no site, logado com o mesmo Google. O link vale 15 minutos.",
+          "Equipe (convidar, mudar papel, remover) e conexões só existem no formulário: para elas, use um cliente que mostre formulários, como o Claude ou o ChatGPT.",
+        ] },
+        { titulo: "O que o conector pode fazer", paragrafos: [
+          "Participar: encontrar eventos, se inscrever, ver o ingresso e cancelar as próprias inscrições. Todo mundo que conecta tem.",
+          "Organizar eventos: criar e conduzir os eventos de uma organização, conforme o papel. Marque na conexão e escolha a organização (cada conta cria até 3).",
+          "Papéis: o administrador faz tudo, inclusive a equipe e os dados da organização; o organizador cria e conduz os eventos; a recepção vê a lista de inscritos e faz o check-in.",
+          "Para desconectar, peça \"abra o formulário de conexões\" e revogue, ou remova o conector na sua IA.",
+        ] },
+        { titulo: "Sem IA", paragrafos: [
+          "Quem não usa IA se inscreve pela página do evento (o link que a organização divulga), sem criar conta, e recebe o ingresso por e-mail.",
+          "A recepção faz o check-in pela página de check-in, no celular: peça o link na conversa.",
+        ] },
+        { titulo: "Exemplos de pedidos", lista: [
+          "Cria um meetup de IA no dia 20 de dezembro, às 19h, 80 vagas, com lista de espera.",
+          "Publica o meetup e me dá o link para divulgar.",
+          "Adiciona a pergunta \"Qual a sua área?\" na inscrição.",
+          "Convida a Maria para a recepção.",
+          "Manda um lembrete aos confirmados: chegue 15 minutos antes.",
+          "Exporta os inscritos em planilha.",
+          "Quantos vieram?",
+          "Tem evento de IA em São Paulo este mês? Me inscreve.",
+          "Baixa os meus dados.",
+        ] },
+      ],
+    },
+  },
+  legal: {
+    atualizado: "Atualizado em 8 de dezembro de 2026.",
+    modelo: "Este texto é um modelo. Quem hospeda esta instância deve revisá-lo com o seu jurídico.",
+    privacidade: {
+      titulo: "Política de privacidade",
+      meta: `Como o ${NOME_PRODUTO} trata dados pessoais.`,
+      secoes: (nome: string | null, contato: string | null) => [
+        { titulo: "Quem somos", paragrafos: [
+          `${instancia(nome)} O ${NOME_PRODUTO} é um sistema de eventos gratuitos, de código aberto, que as organizações usam pelo Claude, pelo ChatGPT, pelo Grok e por uma página na web.`,
+          contato ? `Para qualquer assunto sobre privacidade: ${contato}.` : `Para qualquer assunto sobre privacidade, fale com ${QUEM_HOSPEDA}.`,
+        ] },
+        { titulo: "Quem é o controlador", paragrafos: [
+          "Cada organização é a controladora dos dados de quem se inscreve nos eventos dela: decide o evento, as perguntas e o que faz com a lista.",
+          `A operadora é ${nome ?? QUEM_HOSPEDA}: guarda e processa esses dados em nome de cada organização, seguindo esta política. Dos dados da conta de quem entra com o Google (nome, e-mail), a controladora é ${nome ?? QUEM_HOSPEDA}.`,
+        ] },
+        { titulo: "Que dados tratamos", lista: [
+          "Nome e e-mail (do Google ou digitados na página): para identificar a inscrição e mandar o ingresso. A organização do evento vê; a recepção vê só o nome.",
+          "Respostas às perguntas do evento: pedidas pela organização. O formulário de perguntas avisa para não pedir dado sensível.",
+          "Check-in (hora e quem registrou): controle de entrada, visto pela organização.",
+          "Um código (HMAC) do IP e do e-mail: só para limitar abuso. Ninguém vê; some em 2 dias.",
+          "A trilha do que foi feito em cada evento, sem dado pessoal: para auditoria da organização.",
+        ] },
+        { titulo: "Para quê", paragrafos: [
+          "Para fazer a inscrição que você pede, mandar o ingresso e os avisos do evento, controlar a entrada, cumprir os seus direitos e manter o sistema seguro.",
+          "Base legal: procedimentos a pedido do titular (LGPD, art. 7º, V) para a inscrição; legítimo interesse para segurança e combate a abuso.",
+          "O formulário e a página dizem o que a organização recebe antes do clique. Assistentes de IA leem os dados só a pedido de quem conectou, pela conexão que a pessoa autorizou.",
+        ] },
+        { titulo: "Com quem compartilhamos", paragrafos: [
+          "Com os fornecedores que fazem o sistema funcionar, como operadores: banco de dados (Supabase), envio de e-mail (Resend), hospedagem (Vercel), login (Google) e verificação anti-robô na página (Cloudflare Turnstile). Alguns ficam fora do Brasil; a transferência segue a LGPD.",
+          "Com a organização do evento em que você se inscreve, e com os assistentes de IA que cada pessoa conecta.",
+          "Quando quem hospeda liga a medição de uso, vão contagens de uso sem nenhum dado pessoal.",
+          "Nunca vendemos dados.",
+        ] },
+        { titulo: "Por quanto tempo", paragrafos: [
+          "Os dados da inscrição são anonimizados 12 meses depois do evento: ficam só as contagens.",
+          "Organização excluída: os dados dos inscritos são anonimizados 30 dias depois.",
+          "O conteúdo dos e-mails enviados é apagado em 30 dias; a trilha, em 24 meses.",
+        ] },
+        { titulo: "Os seus direitos", paragrafos: [
+          "Você baixa e exclui os seus dados quando quiser: pela IA (\"baixa os meus dados\", \"exclui os meus dados\") ou pelo link do ingresso, em \"Seus dados\", com um código mandado ao seu e-mail. Excluir anonimiza todas as suas inscrições; as contagens dos eventos ficam.",
+          "Para corrigir uma inscrição ou tirar dúvidas sobre um evento, fale com a organização dele: responda ao e-mail do ingresso ou use o contato na página da organização.",
+          contato ? `Para o resto, inclusive apagar a sua conta: ${contato}.` : `Para o resto, inclusive apagar a sua conta, fale com ${QUEM_HOSPEDA}.`,
+        ] },
+        { titulo: "Segurança", paragrafos: ["Acesso só pelo servidor, com login do Google e permissões por papel. Os links e QRs dos ingressos são guardados só como hash: um vazamento do banco não gera ingressos. Cookies só para a sessão de quem entra; nenhum de publicidade."] },
+        { titulo: "Mudanças", paragrafos: ["Quando esta política mudar, a data acima muda junto."] },
+      ],
+    },
+    termos: {
+      titulo: "Termos de uso",
+      meta: `As regras de uso do ${NOME_PRODUTO}.`,
+      secoes: (nome: string | null, contato: string | null) => [
+        { titulo: "O serviço", paragrafos: [
+          `${instancia(nome)} O sistema é gratuito, de código aberto (licença MIT) e oferecido como está, sem garantia de disponibilidade.`,
+          "Ele serve para eventos gratuitos. Não vende ingressos nem processa pagamentos.",
+        ] },
+        { titulo: "Contas e organizações", paragrafos: [
+          "Quem organiza entra com a conta Google. Cada conta cria até 3 organizações; quem hospeda pode liberar mais ou bloquear contas.",
+          "O administrador da organização responde por quem convida, pelos papéis e pelas conexões que autoriza.",
+          "Quem participa pode se inscrever pela IA (com a conta Google) ou pela página do evento (sem conta, confirmando o e-mail).",
+        ] },
+        { titulo: "Responsabilidades da organização", paragrafos: [
+          "A organização é a controladora dos dados de quem se inscreve nos eventos dela e responde pelo conteúdo do evento, das perguntas e das mensagens que manda.",
+          "Não peça dado sensível nas perguntas (saúde, religião, documentos), nem use a lista para outro fim que não o evento.",
+        ] },
+        { titulo: "Uso proibido", lista: [
+          "Publicar evento falso, enganoso ou que discrimine pessoas por qualquer critério vedado em lei.",
+          "Cobrar pelo ingresso fora do sistema dizendo que o evento é gratuito.",
+          "Mandar propaganda ou spam pelas mensagens aos inscritos.",
+          "Inscrever pessoas sem o pedido delas, usar robôs para lotar eventos, tentar acessar dados de outra organização ou sobrecarregar o sistema.",
+        ] },
+        { titulo: "Fim do uso", paragrafos: [
+          "O administrador pode excluir a organização quando não houver evento publicado que ainda não terminou: ela sai do ar e os dados dos inscritos são anonimizados 30 dias depois.",
+          "Quem participa cancela a inscrição e exclui os próprios dados quando quiser. Quem hospeda pode suspender quem descumprir estes termos.",
+        ] },
+        { titulo: "Contato", paragrafos: [contato ? `Dúvidas sobre estes termos: ${contato}.` : `Dúvidas sobre estes termos: fale com ${QUEM_HOSPEDA}.`] },
+      ],
+    },
+  },
 };
