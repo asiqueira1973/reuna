@@ -113,16 +113,17 @@
 .tipos { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 @media (max-width: 960px) { .tipos { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .tipos { grid-template-columns: 1fr; } }
-.tipo { --cor: var(--azul); padding: 24px; border-radius: 22px; background: color-mix(in srgb, var(--cor) 9%, var(--papel)); border: 1px solid color-mix(in srgb, var(--cor) 18%, transparent); transition: transform 0.15s ease; }
+.tipo { --cor: var(--azul); padding: 0 0 24px; overflow: hidden; border-radius: 22px; background: color-mix(in srgb, var(--cor) 9%, var(--papel)); border: 1px solid color-mix(in srgb, var(--cor) 18%, transparent); transition: transform 0.15s ease; }
 .tipo:hover { transform: translateY(-3px) rotate(-0.5deg); }
 .tipo[data-cor="amarelo"] { --cor: var(--amarelo); }
 .tipo[data-cor="rosa"] { --cor: var(--rosa); }
 .tipo[data-cor="verde"] { --cor: var(--verde); }
 .tipo[data-cor="roxo"] { --cor: var(--roxo); }
 .tipo[data-cor="laranja"] { --cor: var(--laranja); }
-.tipoIcone { display: inline-grid; place-items: center; width: 60px; height: 60px; border-radius: 18px; background: var(--cor); color: #fff; margin-bottom: 18px; }
-.tipo h3 { font-size: 21px; margin: 0 0 6px; }
-.tipo p { margin: 0; color: var(--ink-70); }
+.tipoFoto { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
+.tipoIcone { position: relative; display: inline-grid; place-items: center; width: 60px; height: 60px; border-radius: 18px; background: var(--cor); color: #fff; margin: -30px 0 14px 24px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--cor) 9%, var(--papel)); }
+.tipo h3 { font-size: 21px; margin: 0 24px 6px; }
+.tipo p { margin: 0 24px; color: var(--ink-70); }
 .numeros { list-style: none; padding: 0; margin: 24px 0 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; border-top: 1px solid var(--line); max-width: 34em; }
 .numeros li { font-size: 14px; color: var(--ink-70); padding: 10px 0; border-bottom: 1px solid var(--line); }
 .legenda { font-size: 12px; color: var(--ink-45); margin-top: 8px; }

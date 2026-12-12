@@ -61,6 +61,9 @@ export default function InicioPage() {
           <ul className={s.tipos}>
             {c.tipos.itens.map((t) => (
               <li key={t.titulo} className={s.tipo} data-cor={t.cor}>
+                {/* Fotos geradas com IA (12/2026), já comprimidas (≈55 KB) em /public/fotos: <img> simples, sem otimizador pago. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className={s.tipoFoto} src={t.foto} alt={t.alt} width={720} height={480} loading="lazy" decoding="async" />
                 <span className={s.tipoIcone}><Icone nome={t.icone} tamanho={30} /></span>
                 <h3 className={s.display}>{t.titulo}</h3>
                 <p>{t.texto}</p>

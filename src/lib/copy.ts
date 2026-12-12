@@ -832,8 +832,8 @@ export const COPY_SITE = {
   copiado: "Copiado",
   inicio: {
     metaTitulo: `${NOME_PRODUTO} — o app de eventos que o seu assistente de IA usa por você`,
-    metaDescricao: "O primeiro app de eventos feito para ser usado pelo seu assistente de IA. Peça e ele cria o evento, abre as inscrições, avisa a turma e libera a entrada. Grátis, sem planilha e sem painel.",
-    kicker: "O 1º app de eventos feito para o seu assistente de IA",
+    metaDescricao: "O primeiro app de eventos open source feito para ser usado pelo seu assistente de IA. Peça e ele cria o evento, abre as inscrições, avisa a turma e libera a entrada. Grátis, sem planilha e sem painel.",
+    kicker: "O 1º app de eventos open source feito para o seu assistente de IA",
     titulo: ["Seu evento pronto", "numa conversa."],
     subtitulo: `Peça ao seu assistente de IA e o ${NOME_PRODUTO} cuida do resto: página de inscrição, lista de espera, lembretes por e-mail e ingresso com QR na entrada. Você cuida das pessoas; a parte chata fica com a gente.`,
     conectar: "Conectar na sua IA",
@@ -870,12 +870,12 @@ export const COPY_SITE = {
       rotulo: "Para todo tipo de encontro",
       titulo: "Se dá para juntar gente, dá para fazer aqui.",
       itens: [
-        { icone: "sol", cor: "amarelo", titulo: "Aula no parque", texto: "Yoga, alongamento e meditação ao ar livre." },
-        { icone: "microfone", cor: "azul", titulo: "Palestra e meetup", texto: "Convidados, bate-papo e perguntas no fim." },
-        { icone: "bolo", cor: "rosa", titulo: "Festa e confraternização", texto: "Fim de ano da firma, aniversário da turma." },
-        { icone: "bandeira", cor: "verde", titulo: "Corrida e pedal", texto: "Treino em grupo com largada marcada." },
-        { icone: "notebook", cor: "roxo", titulo: "Workshop e curso", texto: "Vagas contadas e lista de espera." },
-        { icone: "livro", cor: "laranja", titulo: "Clube do livro", texto: "O encontro do mês com a mesma turma." },
+        { icone: "sol", cor: "amarelo", foto: "/fotos/aula-parque.jpg", alt: "Turma fazendo yoga na grama de um parque", titulo: "Aula no parque", texto: "Yoga, alongamento e meditação ao ar livre." },
+        { icone: "microfone", cor: "azul", foto: "/fotos/palestra.jpg", alt: "Palestrante com microfone diante de uma plateia sorrindo", titulo: "Palestra e meetup", texto: "Convidados, bate-papo e perguntas no fim." },
+        { icone: "bolo", cor: "rosa", foto: "/fotos/festa.jpg", alt: "Amigos brindando em volta de uma mesa com bolo", titulo: "Festa e confraternização", texto: "Fim de ano da firma, aniversário da turma." },
+        { icone: "bandeira", cor: "verde", foto: "/fotos/corrida.jpg", alt: "Grupo de corrida comemorando na orla", titulo: "Corrida e pedal", texto: "Treino em grupo com largada marcada." },
+        { icone: "notebook", cor: "roxo", foto: "/fotos/workshop.jpg", alt: "Pessoas com notebooks e post-its numa mesa de trabalho", titulo: "Workshop e curso", texto: "Vagas contadas e lista de espera." },
+        { icone: "livro", cor: "laranja", foto: "/fotos/clube-livro.jpg", alt: "Turma lendo e conversando num café", titulo: "Clube do livro", texto: "O encontro do mês com a mesma turma." },
       ],
     },
     comoFuncionaSecao: {
@@ -1071,7 +1071,7 @@ export const COPY_SITE = {
           "O formulário e a página dizem o que a organização recebe antes do clique. Assistentes de IA leem os dados só a pedido de quem conectou, pela conexão que a pessoa autorizou.",
         ] },
         { titulo: "Com quem compartilhamos", paragrafos: [
-          "Com os fornecedores que fazem o sistema funcionar, como operadores: banco de dados (Supabase), envio de e-mail (Resend), hospedagem (Vercel), login (Google) e verificação anti-robô na página (Cloudflare Turnstile). Alguns ficam fora do Brasil; a transferência segue a LGPD.",
+          "Com os fornecedores que fazem o sistema funcionar, como operadores: banco de dados (Supabase), envio de e-mail (Resend), hospedagem (Vercel), login (Google), verificação anti-robô na página (Cloudflare Turnstile) e medição de uso do produto (Visão de Produto, que não recebe o e-mail de quem se inscreve pela página). Alguns ficam fora do Brasil; a transferência segue a LGPD.",
           "Com a organização do evento em que você se inscreve, e com os assistentes de IA que cada pessoa conecta.",
           "Quando quem hospeda liga a medição de uso, vão contagens de uso sem nenhum dado pessoal.",
           "Nunca vendemos dados.",
