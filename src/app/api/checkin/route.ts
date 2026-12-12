@@ -9,6 +9,7 @@ import { checkInByCode, checkInById, findByName, requireEventoDaPorta, undoCheck
 import { errorResponse, jsonError } from "@/server/http";
 import { fraseDaPorta } from "@/server/checkin/frase";
 import { COPY_CHECKIN } from "@/lib/copy";
+import { registrarUso } from "@/server/metrics/visao";
 
 const UUID = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 const schema = z.discriminatedUnion("acao", [
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest) {
       return Response.json({ resultado: "desfeito", mensagem: COPY_CHECKIN.desfeito(nome) });
     }
     const r = d.acao === "codigo" ? await checkInByCode(usuario.id, e.id, d.codigo, "checkin_web") : await checkInById(usuario.id, e.id, d.inscricao, "checkin_web");
+    registrarUso({ nome: "reuna_checkin_porta", distinctId: usuario.email, tela: "Check-in", descricao: "equipe leu um ingresso na porta pelo site", propriedades: { resultado: r.resultado, por: d.acao } });
     return Response.json({ ...r, mensagem: fraseDaPorta(r, e.fuso) });
   } catch (err) {
     return errorResponse(err);

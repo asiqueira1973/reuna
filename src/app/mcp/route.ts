@@ -12,6 +12,7 @@ import { requireToken } from "@/server/auth/credential";
 import { db } from "@/server/db/client";
 import { suporteAUi } from "@/server/mcp/client-capabilities";
 import { buildMcpServer } from "@/server/mcp/server";
+import { registrarUso } from "@/server/metrics/visao";
 import { corsHeaders, resourceMetadataUrl } from "@/server/oauth/server";
 
 // Runtime Node (o padrão): o SDK usa node:crypto. Com Cache Components, "runtime" não pode ser declarado.
@@ -38,6 +39,17 @@ async function handle(req: NextRequest): Promise<Response> {
   const ui = dito !== "desconhecido" ? dito : (ctx.credencial.ui_cliente ?? "nao");
   const handler = createMcpHandler(() => buildMcpServer({ ...ctx, ui }));
   const authInfo = { token: "", clientId: ctx.credencial.id, scopes: ctx.escopos, extra: { ui } };
+  // Uso pela IA: uma linha por ferramenta chamada (o nome diz a ação: salvar_evento, inscrever…).
+  const chamada = corpo as { method?: string; params?: { name?: unknown } } | undefined;
+  if (chamada?.method === "tools/call" && typeof chamada.params?.name === "string") {
+    registrarUso({
+      nome: "reuna_ferramenta_usada",
+      distinctId: ctx.usuario.email,
+      tela: "Conector",
+      descricao: "o assistente de IA usou uma ferramenta do Reuna",
+      propriedades: { ferramenta: chamada.params.name.slice(0, 64), formulario: ui === "sim", organizador: !!ctx.organizacao },
+    });
+  }
   const res = await handler.fetch(req, corpo === undefined ? { authInfo } : { authInfo, parsedBody: corpo });
   return withCors(res);
 }
