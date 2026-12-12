@@ -1,9 +1,9 @@
-// Métricas de uso no Visão de Produto (seção 17, "medir o uso"). Manda um evento por ação
+// Métricas de uso no Visão de Produto (seção 21). Manda um evento por ação
 // relevante para https://api.visaodeproduto.com.br/functions/v1/ingest com a chave
 // VISAO_API_KEY (segredo, só no servidor). Sem a chave (local, testes) não faz nada.
 // Nunca atrasa nem derruba a ação do usuário: roda depois da resposta (after) e engole erros.
-// Privacidade: organizador entra pelo e-mail da conta (é usuário do produto); quem se inscreve
-// pela página entra só por um apelido (hash do e-mail), sem dado pessoal.
+// Privacidade (seção 21: "sem dado pessoal"): ninguém vai pelo e-mail. Quem tem conta entra por
+// um apelido do id interno; quem se inscreve pela página, por um apelido do e-mail (hash).
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { after } from "next/server";
@@ -18,9 +18,16 @@ export type EventoUso = {
   propriedades?: Record<string, string | number | boolean | null>;
 };
 
-// Apelido estável e não reversível para quem não é usuário do produto (inscrito pela página).
+const hash = (t: string) => createHash("sha256").update(t).digest("hex").slice(0, 16);
+
+// Apelido estável e não reversível de quem tem conta (organizador, equipe, participante pela IA).
+export function apelidoUsuario(usuarioId: string): string {
+  return "usuario:" + hash(usuarioId);
+}
+
+// Apelido estável e não reversível de quem se inscreve pela página (sem conta).
 export function apelido(email: string): string {
-  return "inscrito:" + createHash("sha256").update(email.trim().toLowerCase()).digest("hex").slice(0, 16);
+  return "inscrito:" + hash(email.trim().toLowerCase());
 }
 
 // Envia de fato (timeout de 3 s). Falha vira só um log curto, sem a chave.

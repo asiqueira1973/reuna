@@ -12,7 +12,7 @@ import { requireToken } from "@/server/auth/credential";
 import { db } from "@/server/db/client";
 import { suporteAUi } from "@/server/mcp/client-capabilities";
 import { buildMcpServer } from "@/server/mcp/server";
-import { registrarUso } from "@/server/metrics/visao";
+import { apelidoUsuario, registrarUso } from "@/server/metrics/visao";
 import { corsHeaders, resourceMetadataUrl } from "@/server/oauth/server";
 
 // Runtime Node (o padrão): o SDK usa node:crypto. Com Cache Components, "runtime" não pode ser declarado.
@@ -44,7 +44,7 @@ async function handle(req: NextRequest): Promise<Response> {
   if (chamada?.method === "tools/call" && typeof chamada.params?.name === "string") {
     registrarUso({
       nome: "reuna_ferramenta_usada",
-      distinctId: ctx.usuario.email,
+      distinctId: apelidoUsuario(ctx.usuario.id),
       tela: "Conector",
       descricao: "o assistente de IA usou uma ferramenta do Reuna",
       propriedades: { ferramenta: chamada.params.name.slice(0, 64), formulario: ui === "sim", organizador: !!ctx.organizacao },
