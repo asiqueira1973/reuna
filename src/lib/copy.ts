@@ -1071,7 +1071,7 @@ export const COPY_SITE = {
           "O formulário e a página dizem o que a organização recebe antes do clique. Assistentes de IA leem os dados só a pedido de quem conectou, pela conexão que a pessoa autorizou.",
         ] },
         { titulo: "Com quem compartilhamos", paragrafos: [
-          "Com os fornecedores que fazem o sistema funcionar, como operadores: banco de dados (Supabase), envio de e-mail (Resend), hospedagem (Vercel), login (Google), verificação anti-robô na página (Cloudflare Turnstile) e medição de uso do produto (Visão de Produto, que não recebe o e-mail de quem se inscreve pela página). Alguns ficam fora do Brasil; a transferência segue a LGPD.",
+          "Com os fornecedores que fazem o sistema funcionar, como operadores: banco de dados (Supabase), envio de e-mail (Resend), hospedagem (Vercel), login (Google), verificação anti-robô na página (Cloudflare Turnstile) e medição de uso do produto (Visão de Produto, só contagens com um apelido aleatório, sem nome nem e-mail). Alguns ficam fora do Brasil; a transferência segue a LGPD.",
           "Com a organização do evento em que você se inscreve, e com os assistentes de IA que cada pessoa conecta.",
           "Quando quem hospeda liga a medição de uso, vão contagens de uso sem nenhum dado pessoal.",
           "Nunca vendemos dados.",

@@ -807,7 +807,7 @@ Trata de venda de ingressos; eventos gratuitos ficam, em princípio, fora. Mesmo
 | Inscrições feitas pelo agente / total | ≥ 30% |
 | Eventos publicados por organizações que conectaram | ≥ 1,5 por organização |
 | Check-ins por QR com p95 < 800 ms | ≥ 95% |
-Eventos ao Visão do Produto (opcional, do servidor, sem dado pessoal): `eventos_conector_conectado`, `eventos_evento_publicado`, `eventos_inscricao_criada` (origem, situação), `eventos_checkin` (meio), `eventos_formulario_aberto`/`_salvo` (ação, cliente).
+Eventos ao Visão de Produto (opcional, do servidor, sem dado pessoal; liga com `VISAO_API_KEY`; distinct_id é um hash do id do usuário ou do e-mail do inscrito, nunca o e-mail): `reuna_login` (novo_usuario), `reuna_ferramenta_usada` (ferramenta, formulario, organizador — cobre publicar, inscrever, salvar formulário etc. pelo nome da ferramenta), `reuna_inscricao_pagina` (evento, espera), `reuna_checkin_porta` (resultado, por).
 
 ---
 

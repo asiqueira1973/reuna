@@ -12,7 +12,7 @@ import { SESSION_COOKIE, sessionCookieOptions, signSession } from "@/server/auth
 import { enterUser } from "@/server/db/users";
 import { errorCode } from "@/server/error-code";
 import { alertEmailInUse } from "@/server/maintenance/daily";
-import { registrarUso } from "@/server/metrics/visao";
+import { apelidoUsuario, registrarUso } from "@/server/metrics/visao";
 
 // Redireciona para /entrar com o código de erro e apaga o cookie do OAuth.
 function fail(req: NextRequest, code: LoginErrorCode) {
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
       }
       throw e;
     }
-    registrarUso({ nome: "reuna_login", distinctId: identity.email, tela: "Login", descricao: "organizador entrou no site com o Google", propriedades: { novo_usuario: entered.novo } });
+    registrarUso({ nome: "reuna_login", distinctId: apelidoUsuario(entered.usuarioId), tela: "Login", descricao: "organizador entrou no site com o Google", propriedades: { novo_usuario: entered.novo } });
     const res = NextResponse.redirect(new URL(saved.volta, req.url), 302);
     res.cookies.set(SESSION_COOKIE, await signSession(entered.usuarioId), sessionCookieOptions());
     res.cookies.delete({ name: OAUTH_COOKIE, path: OAUTH_COOKIE_PATH });
