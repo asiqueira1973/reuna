@@ -688,7 +688,7 @@ E-mails: confirmação (com .ics), espera, promoção, pendente de e-mail, cance
 
 | Lugar | Como fica |
 |---|---|
-| **Site** (`/`, `/docs`, legais) | Linha editorial do site do Vaga Aberta: títulos em Geist, texto em Inter, réguas em vez de cartões, fundo branco, azul só nos pontos de ação, sem sombras nem gradientes, modo escuro; telas do produto recriadas em HTML com dados fictícios dentro de uma moldura de conversa com a IA |
+| **Site** (`/`, `/docs`, legais) | Base editorial do site do Vaga Aberta (títulos em Geist, texto em Inter, azul como cor principal, modo escuro), mais divertida desde 12/12/2026 a pedido do Alexandre: ícones de linha em blocos coloridos, cores de destaque suaves nos tipos de evento, botões arredondados, selos flutuando e sombras leves; tom de divulgação ("o 1º app de eventos feito para o seu assistente de IA"); telas do produto recriadas em HTML com dados fictícios (aula de yoga no parque) dentro de uma moldura de conversa com a IA |
 | **Páginas de entrada** (`/entrar`, `/oauth/autorizar`, `/convite`, `/confirmar-acao`) | Cartão central, fonte de sistema, cartão `#f5f5f7`/`#1c1c1e`, botão em pílula `#0071e3`/`#0a84ff` |
 | **Página do evento, organização e ingresso** | Uma coluna (máx. 720 px; ingresso 420 px), título grande, data e local em destaque, vagas restantes, botão principal azul; ingresso com QR grande (mín. 240 px), nome do titular e situação em texto grande, brilho alto recomendado na tela |
 | **Check-in** | Tela cheia escura com a câmera; resultado em faixa grande: verde "Entrada liberada · {nome}", laranja "Já entrou às…", vermelho "Inválido"; som curto e vibração; busca por nome no rodapé |

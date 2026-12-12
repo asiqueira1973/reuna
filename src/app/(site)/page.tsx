@@ -1,13 +1,15 @@
-// [Público] Página inicial (8.11; seções 10.1 e 16): eventos gratuitos inteiros dentro da IA (Claude,
-// ChatGPT, Grok), sem painel. Abertura com a conversa recriada, como funciona, um evento do começo
-// ao fim (resumo, mensagem, check-in), quem participa (com o ingresso), pedidos para copiar, para
-// quem é e o que não faz, como conectar e perguntas frequentes. Sem fotos: o visual são as telas
-// recriadas em HTML. Indexável (seção 17). Devolve o <main> (cabeçalho e rodapé vêm do layout).
+// [Público] Página inicial (8.11, refeita no 8.12 a pedido do Alexandre): o app de eventos que o
+// assistente de IA usa, num tom de divulgação. Abertura com a conversa recriada e selos, os
+// assistentes, tipos de encontro, como funciona, um evento do começo ao fim (resumo, mensagem,
+// check-in), quem participa (com o ingresso), pedidos para copiar, para quem é e o que não faz, como
+// conectar e perguntas frequentes. Ícones de linha e cores de destaque; as telas são HTML.
+// Indexável (seção 17). Devolve o <main> (cabeçalho e rodapé vêm do layout).
 import type { Metadata } from "next";
 import Link from "next/link";
 import { COPY_SITE } from "@/lib/copy";
 import { mcpResource } from "@/server/oauth/server";
 import { CopyButton } from "./_site/copy-button";
+import { Icone } from "./_site/icons";
 import { Conversa, IngressoExemplo, TelaCheckin, TelaMensagem, TelaResumo } from "./_site/screens";
 import s from "./_site/site.module.css";
 
@@ -28,28 +30,54 @@ export default function InicioPage() {
       <section className={s.hero}>
         <div className={`${s.wrap} ${s.heroGrid}`}>
           <div>
-            <p className={s.kicker}>{c.kicker}</p>
+            <p className={s.kicker}><Icone nome="brilho" tamanho={16} />{c.kicker}</p>
             <h1 className={`${s.display} ${s.heroTitulo}`}>{c.titulo.map((l) => <span key={l}>{l}</span>)}</h1>
             <p className={s.heroSub}>{c.subtitulo}</p>
             <div className={s.acoes}>
               <Link className={s.botao} href="/docs/conectar">{c.conectar}</Link>
               <Link className={s.botaoSec} href="#como-funciona">{c.comoFunciona}</Link>
             </div>
-            <p className={s.assistentes}>{c.assistentes}</p>
-            <ul className={s.numeros}>{c.numeros.map((n) => <li key={n}>{n}</li>)}</ul>
+            <p className={s.assistentes}>{c.assistentesTitulo}</p>
+            <ul className={s.chips}>{c.assistentes.map((a) => <li key={a}>{a}</li>)}</ul>
           </div>
-          <Conversa />
+          <div className={s.palco}>
+            <Conversa />
+            {c.selos.map((x, i) => (
+              <p key={x.texto} className={`${s.selo} ${i === 0 ? s.seloA : s.seloB}`}><Icone nome={x.icone} tamanho={18} />{x.texto}</p>
+            ))}
+          </div>
+        </div>
+        <div className={s.wrap}>
+          <ul className={s.recursos}>
+            {c.numeros.map((n) => <li key={n.texto}><span className={s.iconeBloco}><Icone nome={n.icone} /></span>{n.texto}</li>)}
+          </ul>
         </div>
       </section>
 
-      <section className={s.secao} id="como-funciona">
+      <section className={s.secao} id="tipos">
+        <div className={s.wrap}>
+          <p className={s.rotulo}>{c.tipos.rotulo}</p>
+          <h2 className={`${s.display} ${s.titulo}`}>{c.tipos.titulo}</h2>
+          <ul className={s.tipos}>
+            {c.tipos.itens.map((t) => (
+              <li key={t.titulo} className={s.tipo} data-cor={t.cor}>
+                <span className={s.tipoIcone}><Icone nome={t.icone} tamanho={30} /></span>
+                <h3 className={s.display}>{t.titulo}</h3>
+                <p>{t.texto}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className={`${s.secao} ${s.secaoAlt}`} id="como-funciona">
         <div className={s.wrap}>
           <p className={s.rotulo}>{c.comoFuncionaSecao.rotulo}</p>
           <h2 className={`${s.display} ${s.titulo}`}>{c.comoFuncionaSecao.titulo}</h2>
           <div className={s.colunas3}>
             {c.comoFuncionaSecao.passos.map((x, i) => (
               <div key={x.titulo} className={s.item}>
-                <span className={s.passoNum}>{String(i + 1).padStart(2, "0")}</span>
+                <span className={s.passoTopo}><span className={s.iconeBloco}><Icone nome={x.icone} /></span><span className={s.passoNum}>{String(i + 1).padStart(2, "0")}</span></span>
                 <h3 className={s.display}>{x.titulo}</h3>
                 <p>{x.texto}</p>
               </div>
@@ -58,7 +86,7 @@ export default function InicioPage() {
         </div>
       </section>
 
-      <section className={`${s.secao} ${s.secaoAlt}`} id="fluxo">
+      <section className={s.secao} id="fluxo">
         <div className={s.wrap}>
           <p className={s.rotulo}>{c.fluxo.rotulo}</p>
           <h2 className={`${s.display} ${s.titulo}`}>{c.fluxo.titulo}</h2>
@@ -74,7 +102,7 @@ export default function InicioPage() {
         </div>
       </section>
 
-      <section className={s.secao} id="participante">
+      <section className={`${s.secao} ${s.secaoAlt}`} id="participante">
         <div className={`${s.wrap} ${s.duas}`}>
           <div>
             <p className={s.rotulo}>{c.participante.rotulo}</p>
@@ -85,7 +113,7 @@ export default function InicioPage() {
         </div>
       </section>
 
-      <section className={`${s.secao} ${s.secaoAlt}`} id="perguntas">
+      <section className={s.secao} id="perguntas">
         <div className={s.wrap}>
           <p className={s.rotulo}>{c.pecaAssim.rotulo}</p>
           <h2 className={`${s.display} ${s.titulo}`}>{c.pecaAssim.titulo}</h2>
@@ -106,14 +134,14 @@ export default function InicioPage() {
         </div>
       </section>
 
-      <section className={s.secao}>
+      <section className={`${s.secao} ${s.secaoAlt}`}>
         <div className={`${s.wrap} ${s.listas}`}>
           <div><h3>{c.paraQuem.titulo}</h3><ul className={s.lista}>{c.paraQuem.itens.map((x) => <li key={x}>{x}</li>)}</ul></div>
           <div><h3>{c.naoFaz.titulo}</h3><ul className={s.lista}>{c.naoFaz.itens.map((x) => <li key={x}>{x}</li>)}</ul></div>
         </div>
       </section>
 
-      <section className={`${s.secao} ${s.secaoAlt}`} id="conectar">
+      <section className={`${s.secao} ${s.secaoAzul}`} id="conectar">
         <div className={s.wrap}>
           <p className={s.rotulo}>{c.conectarSecao.rotulo}</p>
           <h2 className={`${s.display} ${s.titulo}`}>{c.conectarSecao.titulo}</h2>

@@ -1,9 +1,9 @@
 /*
- * Site institucional (épico 8.11; spec 16): a linha editorial do site do Vaga Aberta, portada daqui
- * (site.module.css de lá). Fundo branco e azul só nos pontos de ação (etiquetas, passos, botão
- * principal, o pedido na conversa). Títulos em Geist, texto em Inter, números tabulares; réguas
- * finas em vez de cartões. Sem gradientes, sombras nem ícones genéricos. Modo escuro com os mesmos
- * tokens. No fim, o que o Reuna tem a mais: pílulas de situação, ingresso com QR e faixa do check-in.
+ * Site institucional (épico 8.11; spec 16), mais divertido a pedido do Alexandre (12/12/2026): a base
+ * editorial do Vaga Aberta (Geist nos títulos, Inter no texto, azul como cor principal) com ícones de
+ * linha em blocos coloridos, cores de destaque suaves (amarelo, rosa, verde, roxo, laranja) nos
+ * tipos de evento, botões arredondados e selos flutuando ao lado da conversa. Modo escuro com os
+ * mesmos tokens. No fim: pílulas de situação, ingresso com QR e faixa do check-in.
  */
 .site {
   --bg: #ffffff;
@@ -20,6 +20,10 @@
   --ok: #1a7f37;
   --laranja: #b35c00;
   --vermelho: #c9302c;
+  --amarelo: #c98a00;
+  --rosa: #d6336c;
+  --verde: #1a8f4a;
+  --roxo: #6e4ff5;
   --wrap: 1120px;
   background: var(--bg);
   color: var(--ink);
@@ -45,6 +49,10 @@
     --ok: #4ac26b;
     --laranja: #ff9f0a;
     --vermelho: #ff6961;
+    --amarelo: #ffc53d;
+    --rosa: #ff6b9a;
+    --verde: #4ac26b;
+    --roxo: #9b87ff;
   }
 }
 
@@ -65,25 +73,62 @@
 @media (max-width: 760px) { .site .nav a:not(.navCta) { display: none; } }
 
 /* Abertura */
-.hero { padding: 72px 0 56px; border-bottom: 1px solid var(--line); }
+.hero { padding: 72px 0 56px; border-bottom: 1px solid var(--line); position: relative; overflow: hidden; }
+.hero::before, .hero::after { content: ""; position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.35; pointer-events: none; z-index: 0; }
+.hero::before { width: 420px; height: 420px; background: var(--azul); top: -160px; right: -80px; opacity: 0.18; }
+.hero::after { width: 320px; height: 320px; background: var(--rosa); bottom: -180px; left: 30%; opacity: 0.12; }
+.hero > * { position: relative; z-index: 1; }
 .heroGrid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: start; }
 @media (max-width: 960px) { .heroGrid { grid-template-columns: 1fr; gap: 40px; } .hero { padding-top: 48px; } }
-.kicker { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--azul); font-weight: 500; margin: 0 0 20px; }
+.kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--azul); font-weight: 500; margin: 0 0 22px; padding: 6px 14px; border-radius: 999px; background: var(--azul-suave); }
 .heroTitulo { font-size: clamp(38px, 4.4vw, 60px); line-height: 1.02; margin: 0 0 24px; }
 .heroTitulo span { display: block; }
 .heroSub { font-size: 19px; color: var(--ink-70); max-width: 34em; margin: 0 0 32px; }
 .acoes { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
-.site .botao { display: inline-flex; align-items: center; height: 48px; padding: 0 22px; background: var(--azul); color: #fff; text-decoration: none; font-weight: 500; border-radius: 2px; }
+.site .botao { display: inline-flex; align-items: center; height: 50px; padding: 0 26px; background: var(--azul); color: #fff; text-decoration: none; font-weight: 500; border-radius: 999px; box-shadow: 0 8px 24px color-mix(in srgb, var(--azul) 30%, transparent); transition: transform 0.15s ease; }
+.site .botao:hover { transform: translateY(-1px); }
 .site .botao:hover { opacity: 0.88; }
 .site .botaoSec { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line-strong); padding-bottom: 2px; }
 .site .botaoSec:hover { border-color: var(--ink); }
-.assistentes { margin: 28px 0 0; font-size: 14px; color: var(--ink-45); }
+.assistentes { margin: 32px 0 10px; font-size: 14px; color: var(--ink-45); }
+.chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; max-width: 34em; }
+.chips li { font-size: 13.5px; font-weight: 500; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--papel); }
+
+/* Palco da conversa: a moldura com dois selos flutuando (o que acontece depois do pedido) */
+.palco { position: relative; padding: 8px 0 24px; }
+.selo { position: absolute; display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--papel); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(10, 10, 10, 0.12); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.seloA { top: -14px; left: 34%; color: var(--ok); transform: rotate(-3deg); }
+.seloB { bottom: 0; right: -20px; color: var(--azul); transform: rotate(2deg); }
+@media (max-width: 1180px) { .seloB { right: -4px; } }
+@media (max-width: 520px) { .selo { position: static; transform: none; margin-top: 12px; box-shadow: none; } .palco { display: grid; } }
+
+/* Recursos em blocos com ícone (abaixo da abertura) */
+.recursos { list-style: none; padding: 0; margin: 56px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+@media (max-width: 960px) { .recursos { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .recursos { grid-template-columns: 1fr; } }
+.recursos li { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--papel); border: 1px solid var(--line); font-size: 15px; font-weight: 500; }
+.iconeBloco { display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--azul-suave); color: var(--azul); flex: none; }
+
+/* Tipos de encontro: cartões coloridos com ícone grande */
+.tipos { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+@media (max-width: 960px) { .tipos { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .tipos { grid-template-columns: 1fr; } }
+.tipo { --cor: var(--azul); padding: 24px; border-radius: 22px; background: color-mix(in srgb, var(--cor) 9%, var(--papel)); border: 1px solid color-mix(in srgb, var(--cor) 18%, transparent); transition: transform 0.15s ease; }
+.tipo:hover { transform: translateY(-3px) rotate(-0.5deg); }
+.tipo[data-cor="amarelo"] { --cor: var(--amarelo); }
+.tipo[data-cor="rosa"] { --cor: var(--rosa); }
+.tipo[data-cor="verde"] { --cor: var(--verde); }
+.tipo[data-cor="roxo"] { --cor: var(--roxo); }
+.tipo[data-cor="laranja"] { --cor: var(--laranja); }
+.tipoIcone { display: inline-grid; place-items: center; width: 60px; height: 60px; border-radius: 18px; background: var(--cor); color: #fff; margin-bottom: 18px; }
+.tipo h3 { font-size: 21px; margin: 0 0 6px; }
+.tipo p { margin: 0; color: var(--ink-70); }
 .numeros { list-style: none; padding: 0; margin: 24px 0 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; border-top: 1px solid var(--line); max-width: 34em; }
 .numeros li { font-size: 14px; color: var(--ink-70); padding: 10px 0; border-bottom: 1px solid var(--line); }
 .legenda { font-size: 12px; color: var(--ink-45); margin-top: 8px; }
 
 /* Conversa e telas recriadas (HTML, não imagem) */
-.conversa { border: 1px solid var(--line-strong); background: var(--papel); font-size: 15px; margin: 0; border-radius: 14px; overflow: hidden; }
+.conversa { border: 1px solid var(--line-strong); background: var(--papel); font-size: 15px; margin: 0; border-radius: 18px; overflow: hidden; box-shadow: 0 24px 60px rgba(10, 10, 10, 0.10); }
 .pilha { display: grid; gap: 20px; }
 .conversaTopo { display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--ink-45); letter-spacing: 0.04em; text-transform: uppercase; }
 .conversaCorpo { padding: 20px; display: grid; gap: 16px; }
@@ -102,7 +147,7 @@
 .telaTexto { margin: 10px 0 0; padding: 10px 12px; background: var(--azul-suave); color: var(--ink-70); font-size: 14px; }
 .telaAviso { margin: 10px 0 0; font-size: 13px; color: var(--ink-70); border-left: 2px solid var(--line-strong); padding-left: 10px; }
 .telaRodape { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
-.telaBotao { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; background: var(--azul); color: #fff; font-weight: 500; font-size: 14px; border-radius: 2px; }
+.telaBotao { display: inline-flex; align-items: center; height: 36px; padding: 0 16px; background: var(--azul); color: #fff; font-weight: 500; font-size: 14px; border-radius: 999px; }
 .telaNota { font-size: 12.5px; color: var(--ink-45); }
 .telaItem { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .telaItem:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
@@ -144,6 +189,7 @@
 /* Seções */
 .secao { padding: 96px 0; border-bottom: 1px solid var(--line); }
 .secaoAlt { background: var(--bg-alt); }
+.secaoAzul { background: color-mix(in srgb, var(--azul) 10%, var(--bg)); }
 @media (max-width: 760px) { .secao { padding: 64px 0; } }
 .rotulo { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--azul); font-weight: 500; margin: 0 0 16px; }
 .titulo { font-size: clamp(30px, 4vw, 46px); line-height: 1.08; margin: 0 0 20px; max-width: 18em; }
@@ -157,7 +203,8 @@
 @media (max-width: 860px) { .colunas3 { grid-template-columns: 1fr; } .colunas3 > div + div { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); margin-top: 24px; } }
 .item h3 { font-size: 20px; margin: 0 0 10px; }
 .item p { margin: 0; color: var(--ink-70); }
-.passoNum { font-family: var(--font-display), sans-serif; font-size: 15px; color: var(--azul); margin-bottom: 18px; display: block; }
+.passoTopo { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.passoNum { font-family: var(--font-display), sans-serif; font-size: 15px; color: var(--azul); }
 
 .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
 @media (max-width: 860px) { .duas { grid-template-columns: 1fr; gap: 32px; } }
@@ -178,7 +225,7 @@
 .copiar:hover { text-decoration: underline; }
 
 /* Conectar */
-.endereco { display: flex; align-items: stretch; border: 1px solid var(--ink); max-width: 560px; margin: 0 0 40px; background: var(--papel); }
+.endereco { display: flex; align-items: stretch; border: 1px solid var(--ink); max-width: 560px; margin: 0 0 40px; background: var(--papel); border-radius: 14px; overflow: hidden; }
 .endereco code { flex: 1; padding: 14px 16px; font-family: var(--font-mono), ui-monospace, monospace; font-size: 15px; overflow-wrap: anywhere; }
 .endereco button { font: inherit; font-weight: 500; padding: 0 20px; background: var(--azul); color: #fff; border: 0; cursor: pointer; }
 .passos { counter-reset: passo; list-style: none; padding: 0; margin: 0 0 32px; max-width: 680px; }
@@ -236,14 +283,14 @@
 .campo span { font-size: 12.5px; color: var(--ink-45); }
 
 /* Ingresso de exemplo: QR grande, nome e situação */
-.ingresso { border: 1px solid var(--line-strong); background: var(--papel); padding: 18px; display: grid; grid-template-columns: 132px 1fr; gap: 18px; align-items: center; font-size: 14.5px; }
+.ingresso { border: 1px solid var(--line-strong); background: var(--papel); padding: 18px; border-radius: 18px; box-shadow: 0 16px 40px rgba(10, 10, 10, 0.08); display: grid; grid-template-columns: 132px 1fr; gap: 18px; align-items: center; font-size: 14.5px; }
 @media (max-width: 420px) { .ingresso { grid-template-columns: 1fr; } }
 .qr { width: 132px; height: 132px; background: #fff; padding: 6px; display: block; }
 .ingresso p { margin: 0 0 6px; }
 .ingressoNome { font-weight: 600; font-size: 17px; }
 
 /* Faixa do check-in (tela escura, resultado em verde) */
-.checkin { background: #0b0b0c; color: #f2f0ed; padding: 18px; font-size: 14.5px; border: 1px solid var(--line-strong); }
+.checkin { background: #0b0b0c; color: #f2f0ed; padding: 18px; font-size: 14.5px; border: 1px solid var(--line-strong); border-radius: 14px; }
 .checkinCamera { height: 96px; border: 1px dashed rgba(242, 240, 237, 0.35); display: grid; place-items: center; color: rgba(242, 240, 237, 0.55); font-size: 13px; margin-bottom: 12px; }
-.checkinFaixa { background: #1f8f3a; color: #fff; padding: 14px 16px; font-weight: 600; font-size: 17px; }
+.checkinFaixa { background: #1f8f3a; color: #fff; padding: 14px 16px; font-weight: 600; font-size: 17px; border-radius: 10px; }
 .checkinBusca { margin-top: 12px; border-top: 1px solid rgba(242, 240, 237, 0.2); padding-top: 10px; color: rgba(242, 240, 237, 0.55); font-size: 13px; }
