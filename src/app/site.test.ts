@@ -58,6 +58,9 @@ describe("site institucional (8.11)", () => {
     for (const g of c.pecaAssim.grupos) for (const p of g.perguntas) expect(h).toContain(esc(p));
     expect(h).toContain("https://reuna.exemplo/mcp");
     expect(h).toContain(esc(c.naoFaz.titulo));
+    expect(h).toContain(esc(c.kicker));
+    for (const a of c.assistentes) expect(h).toContain(`<li>${a}</li>`);
+    for (const t of c.tipos.itens) expect(h).toContain(esc(t.titulo));
   });
 
   it("como conectar traz o endereço desta instância nos quatro clientes e o caminho sem formulário", () => {
