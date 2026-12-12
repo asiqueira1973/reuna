@@ -725,7 +725,7 @@ Fonte: `docs/pesquisa/agentes.md` (leitura de documentação em 06/12/2026). **"
 | ChatGPT | sim, configurado na web | CIMD (preferido) e DCR | sim | uso depois de conectar ? | completo; plano com MCP completo ? (fontes conflitam) | não testado (8.12) |
 | Grok | sim | DCR só por relato; CIMD ? | ? | ? | reserva em texto se não houver formulário | não testado (8.12) |
 | Grok Bot | sim | DCR, CIMD e estático | sim, só inline | formulários no celular ? | completo; Brasil ? | não testado (8.12) |
-| Muse (Meta) | por relatos | ? | sem evidência | ? | reserva em texto; programa de conectores com revisão | não testado (8.12) |
+| Muse (Meta) | sim (conector próprio, OAuth com Google) | ? | não (usa a prévia em texto) | sim (iOS) | reserva em texto funciona: prévia + "Sim, pode criar" | ok em 12/12/2026 (iOS): conectar, criar, publicar, contar, mensagem; prints em `docs/prints/clientes/muse-*` |
 | Claude Duet | usa os conectores do Claude | herdado | não documentado | ? | o do Claude, se herdar | não testado (8.12) |
 | Dots (OpenAI) | plugins compatíveis da conta ? | ? | ? | ? | o do ChatGPT, se herdar; Brasil ? | não testado (8.12) |
 | Sem agente | — | — | — | — | página `/e/{slug}` e `/i/{token}` | não testado (8.12) |

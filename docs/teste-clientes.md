@@ -29,7 +29,7 @@ que aconteceu) ou **não testado** (com o motivo). Cada "ok" precisa de um print
 | ChatGPT | não testado | precisa do endereço público (8.12) e de um plano com conector completo |
 | Grok | não testado | precisa do endereço público (8.12) |
 | Grok Bot | não testado | precisa do endereço público (8.12); disponibilidade no Brasil não confirmada |
-| Muse (Meta) | não testado | conectores próprios só por relatos; programa com revisão |
+| Muse (Meta) | **ok** (12/12/2026, iOS) | Conector próprio aceito, login Google ok. Sem formulário: prévia em texto com botões "Sim/Quero ajustar". Criou, publicou, contou inscritos e mandou mensagem; inscrição pela página, e-mail de confirmação, ingresso com QR e e-mail da mensagem chegaram. Prints `docs/prints/clientes/muse-*.png`. Falta: inscrição pelo agente, decisão D (cancelar) |
 | Claude Duet | não testado | prévia com lista de espera |
 | Dots (OpenAI) | não testado | MCP próprio não confirmado |
 | Sem agente | não testado | página `/e/{slug}` e `/i/{token}` no endereço público (8.12) |
